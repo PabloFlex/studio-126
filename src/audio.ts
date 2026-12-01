@@ -1,4 +1,4 @@
-// Le son du 126 : tout est synthétisé en Web Audio (aucun fichier à charger).
+// Le son du Studio 126 : tout est synthétisé en Web Audio (aucun fichier à charger).
 // Une boucle synthwave à 90 BPM avec une vraie partie de batterie, les instruments
 // jouables de la pièce, les jingles des projets et quelques bruitages.
 

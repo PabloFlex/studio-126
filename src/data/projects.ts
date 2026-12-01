@@ -1,4 +1,4 @@
-// Les pistes du 126. Chaque projet devient une pochette sur le mur aux vinyles.
+// Les pistes du Studio 126. Chaque projet devient une pochette sur le mur aux vinyles.
 // Pour en ajouter un : une entrée ici + un dessin de pochette dans src/scene/covers.ts.
 
 export interface Project {
@@ -113,6 +113,6 @@ export const PROJECTS: Project[] = [
 
 export const CONTACT = {
   // À REMPLACER par la vraie adresse avant la mise en ligne.
-  email: 'bonjour@le126.fr',
+  email: 'bonjour@studio126.fr',
   github: 'https://github.com/PabloFlex',
 }

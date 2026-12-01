@@ -192,7 +192,7 @@ function applyLevels() {
 }
 
 async function intro(s: Stage) {
-  const lines = ['> cd ~/126', 'Bienvenue au 126.']
+  const lines = ['> cd ~/studio-126', 'Bienvenue au Studio 126.']
   let skipped = false
   const skip = () => (skipped = true)
   ui.introSkip.addEventListener('click', skip, { once: true })
@@ -559,7 +559,7 @@ async function playVinyl(i: number, push = true) {
   const p = v.project!
   playing = i
   if (push) history.pushState({}, '', `/piste/${p.slug}`)
-  document.title = `${p.title} · Le 126`
+  document.title = `${p.title} · Studio 126`
 
   // 1. le disque sort de la pochette
   const start = new THREE.Vector3()
@@ -659,7 +659,7 @@ async function closePanels(push = true) {
   ui.panel.setAttribute('aria-hidden', 'true')
   body.classList.remove('panel-open')
   frameForPanel(false)
-  document.title = 'Le 126 · Studio de dev créatif, codé la nuit'
+  document.title = 'Studio 126 · Dev créatif, codé la nuit'
   if (push && location.pathname !== '/') history.pushState({}, '', '/')
   if (playing === null || busy) return
   busy = true

@@ -1,6 +1,6 @@
-# Le 126
+# Studio 126
 
-Portfolio du studio **Le 126** : la vraie pièce du studio, la nuit, en 3D (three.js), qu'on fait tourner comme un cube.
+Portfolio du studio **Studio 126** : la vraie pièce du studio, la nuit, en 3D (three.js), qu'on fait tourner comme un cube.
 Les projets sont les vinyles accrochés au mur. La pièce se joue : batterie, guitares, clavier MIDI, néon, lampe, ovni.
 
 La DA est décrite dans le skill `directeur-artistique` (palette, typos, voix, la pièce mur par mur).

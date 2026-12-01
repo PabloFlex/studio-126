@@ -72,6 +72,12 @@ body:not(.intro) #intro { opacity: 0; pointer-events: none; }
   color: #ffd2c4;
   text-shadow: 0 0 6px var(--neon-rouge), 0 0 18px var(--neon-rouge), 0 0 38px rgba(255, 74, 46, .6);
 }
+.logo-studio {
+  display: block; margin: 0 0 3px 2px;
+  font-family: var(--mono); font-size: 10px; letter-spacing: .32em; text-transform: uppercase;
+  color: var(--lilas); text-shadow: none;
+}
+body.light-on .logo-studio { color: #6b5a78; }
 .hud-actions { display: flex; gap: 8px; }
 .hud-btn {
   display: inline-flex; align-items: center; gap: 8px;

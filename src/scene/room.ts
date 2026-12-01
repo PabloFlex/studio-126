@@ -4,7 +4,7 @@ import { PROJECTS, type Project } from '../data/projects'
 import { at, blob, box, cyl, mat, ownMat, plane } from './helpers'
 import * as T from './textures'
 
-// La pièce du 126, mur par mur (voir le skill directeur-artistique, la-piece.md).
+// La pièce du Studio 126, mur par mur (voir le skill directeur-artistique, la-piece.md).
 // Repère : sol en y = 0, pièce de 10 × 10, murs N (z−), S (z+), E (x+), W (x−).
 
 export const S = 5 // demi-taille de la pièce
