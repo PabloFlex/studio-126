@@ -46,7 +46,6 @@ export interface Room {
   gameboy: THREE.Object3D
   plush: THREE.Object3D
   cat: Cat
-  steam: THREE.Points
   fairy: THREE.InstancedMesh
   lights: {
     violet: THREE.RectAreaLight
@@ -234,15 +233,15 @@ export function buildRoom(): Room {
     ;(N as THREE.Group).userData.gameboy = gameboy
   }
 
-  // guitares sous la fenêtre (mur E), à côté de l'ampli
+  // guitares à côté de la batterie, tournées vers le bureau gaming (mur S)
   const bass = makeGuitar('#d8b27a', '#3b2a1c', true)
-  bass.position.set(-0.45, 0, 0.6)
-  bass.rotation.y = 0.12
-  E.add(bass)
+  bass.position.set(-1.2, 0, -2.75)
+  bass.rotation.y = -0.1
+  root.add(bass)
   const guitar = makeGuitar('#b1361e', '#f3eee6', false)
-  guitar.position.set(0.5, 0, 0.62)
-  guitar.rotation.y = -0.1
-  E.add(guitar)
+  guitar.position.set(-2.05, 0, -2.65)
+  guitar.rotation.y = 0.12
+  root.add(guitar)
   bass.userData = { kind: 'bass' }
   guitar.userData = { kind: 'guitar' }
 
@@ -532,16 +531,15 @@ export function buildRoom(): Room {
     headphones.position.set(-1.22, 1.24, -0.42)
     headphones.rotation.y = 0.5
     desk.add(headphones)
-    // support avec les trois téléphones de test
-    const phones = makePhoneStand()
-    phones.position.set(-1.05, 1.24, 0.12)
-    phones.rotation.y = 0.15
-    desk.add(phones)
-    // le Mac sur son support
-    const mac = makeMacOnStand()
-    mac.position.set(1.22, 1.24, 0.05)
-    mac.rotation.y = -0.35
-    desk.add(mac)
+    // les cartes son : l'interface audio (où arrive le micro) et la petite table de mixage
+    const iface = makeAudioInterface()
+    iface.position.set(-1.05, 1.24, 0.12)
+    iface.rotation.y = 0.15
+    desk.add(iface)
+    const mixer = makeMixer()
+    mixer.position.set(1.2, 1.24, 0.02)
+    mixer.rotation.y = -0.3
+    desk.add(mixer)
     desk.add(at(blob(3.8, 1.8), 0, -0, 0))
     desk.position.set(-0.3, 0, 4.3)
     root.add(desk)
@@ -622,7 +620,6 @@ export function buildRoom(): Room {
   let lampLight!: THREE.SpotLight
   let lampBulb!: THREE.MeshStandardMaterial
   let plush!: THREE.Group
-  let steam!: THREE.Points
   {
     // étagère ambre
     const shelf = new THREE.Group()
@@ -705,43 +702,15 @@ export function buildRoom(): Room {
       st.position.set(0.55, 1.205, -0.35 + dz)
       desk.add(st)
     }
-    // théière en fonte
-    const pts = [
-      [0, 0],
-      [0.16, 0],
-      [0.2, 0.05],
-      [0.22, 0.13],
-      [0.19, 0.22],
-      [0.1, 0.27],
-      [0.05, 0.28],
-      [0.05, 0.31],
-      [0, 0.32],
-    ].map(([x, y]) => new THREE.Vector2(x, y))
-    const teapot = new THREE.Group()
-    const iron = mat('#24212b', { rough: 0.55, metal: 0.5 })
-    teapot.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 24), iron))
-    const spout = cyl(0.025, 0.04, 0.18, iron, 10)
-    spout.rotation.z = -0.9
-    spout.position.set(0.26, 0.16, 0)
-    teapot.add(spout)
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.012, 6, 20, Math.PI), iron)
-    handle.position.y = 0.3
-    teapot.add(handle)
-    teapot.add(at(cyl(0.2, 0.2, 0.02, mat('#2e2a36'), 24), 0, -0.01, 0))
-    teapot.position.set(0.85, 1.2, -0.05)
-    teapot.traverse((o) => (o.castShadow = true))
-    desk.add(teapot)
-    // vapeur
-    const steamGeo = new THREE.BufferGeometry()
-    const sp = new Float32Array(24 * 3)
-    steamGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3))
-    steam = new THREE.Points(
-      steamGeo,
-      new THREE.PointsMaterial({ color: '#f3e9ff', size: 0.07, transparent: true, opacity: 0.35, depthWrite: false }),
-    )
-    steam.position.set(1.12, 1.55, -0.05)
-    steam.userData.seed = Array.from({ length: 24 }, () => Math.random())
-    desk.add(steam)
+    // le Mac sur son support, et les trois téléphones de test
+    const mac = makeMacOnStand()
+    mac.position.set(1.12, 1.19, -0.05)
+    mac.rotation.y = -0.25
+    desk.add(mac)
+    const phones = makePhoneStand()
+    phones.position.set(-0.7, 1.19, 0.2)
+    phones.rotation.y = 0.12
+    desk.add(phones)
 
     // lampe articulée avec ses chaînes
     lampMesh = new THREE.Group()
@@ -903,7 +872,6 @@ export function buildRoom(): Room {
     gameboy: (N as THREE.Group).userData.gameboy,
     plush,
     cat,
-    steam,
     fairy,
     lights: { violet, violetPoints, amber, amberGlow, screen: screenLight, hemi, fairyGlow },
     keyboardRgb,
@@ -1432,5 +1400,56 @@ function makeFlag(x: number, y: number) {
   ])
     g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), mat('#e07a35', { rough: 0.4 })), px, py, 0.06))
   g.position.set(x, y, 0)
+  return g
+}
+
+/** Interface audio : façade rouge, deux gros boutons de gain avec halo, vumètres. */
+function makeAudioInterface() {
+  const g = new THREE.Group()
+  g.add(at(box(0.36, 0.09, 0.22, mat('#c3262d', { rough: 0.35, metal: 0.4 }), 0.02), 0, 0.045, 0))
+  const face = -0.111
+  const knob = mat('#1b1820', { rough: 0.4 })
+  for (const x of [-0.1, 0.0]) {
+    const k = cyl(0.025, 0.025, 0.02, knob, 20)
+    k.rotation.x = Math.PI / 2
+    k.position.set(x, 0.05, face - 0.008)
+    g.add(k)
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.004, 6, 20), ownMat('#7dff7a', { emissive: '#7dff7a', emissiveIntensity: 2 }))
+    halo.position.set(x, 0.05, face - 0.002)
+    g.add(halo)
+  }
+  const big = cyl(0.035, 0.035, 0.025, mat('#d8d4dd', { metal: 0.8, rough: 0.25 }), 24)
+  big.rotation.x = Math.PI / 2
+  big.position.set(0.11, 0.05, face - 0.01)
+  g.add(big)
+  for (let i = 0; i < 4; i++)
+    g.add(at(box(0.012, 0.008, 0.004, ownMat(i < 3 ? '#7dff7a' : '#ffb347', { emissive: i < 3 ? '#7dff7a' : '#ffb347', emissiveIntensity: 1.5 }), 0.001), 0.16, 0.02 + i * 0.015, face - 0.001))
+  for (const x of [-0.13, -0.07]) {
+    const jack = cyl(0.014, 0.014, 0.01, mat('#2a2730'), 12)
+    jack.rotation.x = Math.PI / 2
+    jack.position.set(x, 0.018, face - 0.004)
+    g.add(jack)
+  }
+  g.traverse((o) => (o.castShadow = true))
+  return g
+}
+
+/** Petite table de mixage argentée : tranches de boutons et faders. */
+function makeMixer() {
+  const g = new THREE.Group()
+  const body = box(0.46, 0.05, 0.36, mat('#c9c6cf', { metal: 0.7, rough: 0.3 }), 0.015)
+  body.position.y = 0.025
+  body.rotation.x = 0.08
+  g.add(body)
+  const knob = mat('#25222b', { rough: 0.4 })
+  const caps = ['#e07a35', '#3ee6e0', '#f1ebf4', '#e07a35']
+  for (let c = 0; c < 4; c++) {
+    const x = -0.16 + c * 0.1
+    for (let r = 0; r < 3; r++) g.add(at(cyl(0.014, 0.014, 0.02, knob, 12), x, 0.062 - r * 0.005, 0.09 - r * 0.055))
+    // fader
+    g.add(at(box(0.006, 0.004, 0.11, mat('#141218'), 0.001), x, 0.047, -0.1))
+    g.add(at(box(0.03, 0.02, 0.018, mat(caps[c], { rough: 0.5 }), 0.005), x, 0.057, -0.1 + ((c * 37) % 5) * 0.012 - 0.02))
+  }
+  g.traverse((o) => (o.castShadow = true))
   return g
 }

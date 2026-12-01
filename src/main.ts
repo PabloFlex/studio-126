@@ -450,8 +450,6 @@ function wire(s: Stage, room: Room) {
 
   // ---------- Animation continue ----------
   const fairyColor = new THREE.Color()
-  const steamPos = room.steam.geometry.attributes.position as THREE.BufferAttribute
-  const seeds = room.steam.userData.seed as number[]
   let screenT = 0
   s.onTick = (t, dt) => {
     // pulsation sur le tempo
@@ -469,13 +467,6 @@ function wire(s: Stage, room: Room) {
     // néon qui respire
     room.neon.light.intensity *= 0.97 + 0.03 * Math.sin(t * 2.1)
 
-    // vapeur de la théière
-    for (let i = 0; i < seeds.length; i++) {
-      const k = (t * 0.25 + seeds[i]) % 1
-      steamPos.setXYZ(i, Math.sin(t + seeds[i] * 9) * 0.05 * k, k * 0.6, Math.cos(t * 0.7 + seeds[i] * 5) * 0.05 * k)
-    }
-    steamPos.needsUpdate = true
-    ;(room.steam.material as THREE.PointsMaterial).opacity = 0.3
 
     const { playing, busy } = st()
     // écrans
