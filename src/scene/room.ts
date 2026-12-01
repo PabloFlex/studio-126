@@ -1,0 +1,943 @@
+import * as THREE from 'three'
+import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
+import { PROJECTS, type Project } from '../data/projects'
+import { at, blob, box, cyl, mat, ownMat, plane } from './helpers'
+import * as T from './textures'
+
+// La pièce du 126, mur par mur (voir le skill directeur-artistique, la-piece.md).
+// Repère : sol en y = 0, pièce de 10 × 10, murs N (z−), S (z+), E (x+), W (x−).
+
+export const S = 5 // demi-taille de la pièce
+export const H = 5.2 // hauteur des murs
+const TH = 0.2 // épaisseur des murs
+
+export type WallId = 'N' | 'E' | 'S' | 'W'
+export interface Wall {
+  id: WallId
+  group: THREE.Group
+  outward: THREE.Vector3
+  lowered: number // 0 = debout, 1 = baissé
+}
+
+export interface Vinyl {
+  project: Project | null
+  sleeve: THREE.Mesh
+  cover: THREE.Texture
+  disc: THREE.Group
+  home: THREE.Vector3
+}
+
+export type DrumId = 'kick' | 'snare' | 'hihat' | 'tom1' | 'tom2' | 'floortom' | 'crash' | 'ride'
+
+export interface Room {
+  root: THREE.Group
+  walls: Wall[]
+  vinyls: Vinyl[]
+  turntable: { platter: THREE.Object3D; arm: THREE.Object3D }
+  drums: Map<DrumId, THREE.Object3D>
+  guitars: { bass: THREE.Object3D; guitar: THREE.Object3D }
+  midi: THREE.Object3D
+  screens: { code: T.Screen; daw: T.Screen }
+  ufo: THREE.Group
+  neon: { mesh: THREE.Mesh; light: THREE.PointLight }
+  lamp: { mesh: THREE.Object3D; light: THREE.SpotLight; bulb: THREE.MeshStandardMaterial }
+  whiteboard: THREE.Object3D
+  gameboy: THREE.Object3D
+  plush: THREE.Object3D
+  steam: THREE.Points
+  fairy: THREE.InstancedMesh
+  lights: {
+    violet: THREE.RectAreaLight
+    violetPoints: THREE.PointLight[]
+    amber: THREE.SpotLight
+    amberGlow: THREE.PointLight
+    screen: THREE.RectAreaLight
+    hemi: THREE.HemisphereLight
+    fairyGlow: THREE.PointLight
+  }
+  keyboardRgb: THREE.MeshStandardMaterial[]
+}
+
+// ---------- Couleurs de la pièce ----------
+const C = {
+  wall: '#efe5f3',
+  floor: '#8f879a',
+  white: '#f1ebf4',
+  black: '#2a2130',
+  wood: '#c8a982',
+  woodDark: '#9b7d5c',
+  metal: '#b9b4c2',
+}
+
+export function buildRoom(): Room {
+  RectAreaLightUniformsLib.init()
+  const root = new THREE.Group()
+
+  // ---------- Sol ----------
+  const floor = box(2 * S + 2 * TH, 0.3, 2 * S + 2 * TH, mat(C.floor, { rough: 0.95 }), 0.06)
+  floor.position.y = -0.15
+  floor.castShadow = false
+  root.add(floor)
+  const rug = box(3.4, 0.03, 3.6, mat('#2c2433', { rough: 1 }), 0.01)
+  root.add(at(rug, 2.9, 0.015, 0.6))
+
+  // ---------- Murs ----------
+  const walls: Wall[] = []
+  const mkWall = (id: WallId, pos: THREE.Vector3, ry: number, outward: THREE.Vector3) => {
+    const g = new THREE.Group()
+    g.position.copy(pos)
+    g.rotation.y = ry
+    root.add(g)
+    const w: Wall = { id, group: g, outward, lowered: 0 }
+    walls.push(w)
+    return g
+  }
+  const N = mkWall('N', new THREE.Vector3(0, 0, -S), 0, new THREE.Vector3(0, 0, -1))
+  const E = mkWall('E', new THREE.Vector3(S, 0, 0), -Math.PI / 2, new THREE.Vector3(1, 0, 0))
+  const Sw = mkWall('S', new THREE.Vector3(0, 0, S), Math.PI, new THREE.Vector3(0, 0, 1))
+  const W = mkWall('W', new THREE.Vector3(-S, 0, 0), Math.PI / 2, new THREE.Vector3(-1, 0, 0))
+
+  const wallMat = mat(C.wall, { rough: 0.92 })
+  const plinth = mat('#d9cfe0', { rough: 0.8 })
+  for (const g of [N, Sw, W]) {
+    const m = box(2 * S + 2 * TH, H, TH, wallMat, 0.03)
+    m.position.set(0, H / 2, -TH / 2)
+    m.castShadow = false
+    g.add(m)
+    g.add(at(box(2 * S, 0.12, 0.04, plinth, 0.01), 0, 0.06, 0.02))
+  }
+  // mur E : avec l'ouverture de la fenêtre
+  {
+    const win = { x0: -1.35, x1: 1.35, y0: 2.4, y1: 4.6 }
+    const parts: [number, number, number, number][] = [
+      [-S - TH, win.x0, 0, H],
+      [win.x1, S + TH, 0, H],
+      [win.x0, win.x1, 0, win.y0],
+      [win.x0, win.x1, win.y1, H],
+    ]
+    for (const [x0, x1, y0, y1] of parts) {
+      const m = box(x1 - x0, y1 - y0, TH, wallMat, 0.02)
+      m.position.set((x0 + x1) / 2, (y0 + y1) / 2, -TH / 2)
+      m.castShadow = false
+      E.add(m)
+    }
+    E.add(at(box(2 * S, 0.12, 0.04, plinth, 0.01), 0, 0.06, 0.02))
+  }
+
+  // Petit utilitaire : une image accrochée au mur
+  const hang = (g: THREE.Group, tex: THREE.Texture, w: number, h: number, x: number, y: number, frame?: string) => {
+    const o = new THREE.Group()
+    if (frame) o.add(at(box(w + 0.1, h + 0.1, 0.05, mat(frame, { rough: 0.6 }), 0.015), 0, 0, 0.025))
+    const p = plane(w, h, mat('#ffffff', { map: tex, rough: 0.85 }))
+    p.position.z = frame ? 0.056 : 0.012
+    o.add(p)
+    o.position.set(x, y, 0)
+    g.add(o)
+    return o
+  }
+
+  // =====================================================================
+  // MUR N · le mur aux vinyles
+  // =====================================================================
+  const vinyls: Vinyl[] = []
+  {
+    const cols = [-2.9, -1.6, -0.3]
+    const rows = [3.85, 2.5]
+    const plexi = mat('#e6f2ff', { rough: 0.1, transparent: true, opacity: 0.35 })
+    rows.forEach((y) => N.add(at(box(4.1, 0.04, 0.22, plexi, 0.01), -1.6, y - 0.56, 0.12)))
+    const slots: (Project | null)[] = [...PROJECTS.slice(0, 6)]
+    while (slots.length < 6) slots.push(null)
+    slots.forEach((p, i) => {
+      const x = cols[i % 3]
+      const y = rows[Math.floor(i / 3)]
+      const cover = p ? T.coverTexture(p) : T.blankCoverTexture()
+      const edge = mat(p ? p.colors.bg : '#f1e8f7', { rough: 0.8 })
+      // légèrement émissive pour que la pochette reste lisible sous la lumière violette
+      const front = new THREE.MeshStandardMaterial({ map: cover, roughness: 0.7, emissive: '#ffffff', emissiveMap: cover, emissiveIntensity: 0.35 })
+      const sleeve = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.05, 0.04), [edge, edge, edge, edge, front, edge])
+      sleeve.castShadow = true
+      sleeve.position.set(x, y, 0.08)
+      sleeve.rotation.x = -0.06 // posée contre le mur, légèrement inclinée
+      sleeve.userData = { kind: 'vinyl', index: i }
+      N.add(sleeve)
+      const disc = makeDisc(p)
+      disc.visible = false
+      root.add(disc)
+      vinyls.push({ project: p, sleeve, cover, disc, home: new THREE.Vector3(x, y, 0.08) })
+    })
+
+    hang(N, T.posterUfo(), 1.05, 1.5, -4.25, 3.2)
+    hang(N, T.posterDrums(), 0.9, 1.24, -2.95, 1.05)
+    hang(N, T.posterJungle(), 0.9, 1.24, -1.75, 1.05)
+    hang(N, T.posterConcert(), 0.9, 1.24, 0.35, 1.15)
+    hang(N, T.tapestryTexture(), 2.3, 2.7, 2.55, 3.5)
+
+    // casquette sur un clou
+    const cap = new THREE.Group()
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat('#6b2a35'))
+    crown.scale.set(1, 0.8, 0.6)
+    crown.rotation.x = Math.PI / 2
+    cap.add(crown)
+    cap.add(at(box(0.36, 0.03, 0.18, mat('#1f1a22'), 0.01), 0, -0.02, 0.1))
+    cap.position.set(1.0, 3.55, 0.14)
+    N.add(cap)
+
+    // étagère des Game Boy
+    const shelf = new THREE.Group()
+    const white = mat(C.white, { rough: 0.6 })
+    shelf.add(at(box(1.5, 1.7, 0.08, white, 0.02), 0, 0.85, -0.3))
+    shelf.add(at(box(0.08, 1.7, 0.66, white, 0.02), -0.71, 0.85, 0))
+    shelf.add(at(box(0.08, 1.7, 0.66, white, 0.02), 0.71, 0.85, 0))
+    for (const y of [0.04, 0.85, 1.66]) shelf.add(at(box(1.5, 0.08, 0.66, white, 0.02), 0, y, 0))
+    // les consoles
+    const gbColors = ['#8bd14a', '#ffd23f', '#e98ad6', '#6c63d9', '#d9d9df']
+    const gameboy = new THREE.Group()
+    gbColors.forEach((c, k) => {
+      const gb = new THREE.Group()
+      gb.add(box(0.22, 0.34, 0.07, mat(c, { rough: 0.45 }), 0.03))
+      gb.add(at(box(0.15, 0.12, 0.01, mat('#8bac0f', { emissive: '#8bac0f', emissiveIntensity: 0.2 }), 0.005), 0, 0.07, 0.04))
+      gb.position.set(-0.52 + k * 0.26, 1.88, 0.05)
+      gb.rotation.x = -0.15
+      gameboy.add(gb)
+    })
+    gameboy.userData = { kind: 'gameboy' }
+    shelf.add(gameboy)
+    // percussions
+    for (const x of [-0.35, 0.35]) {
+      const drum = cyl(0.2, 0.2, 0.34, mat('#1f1a22'), 24)
+      drum.position.set(x, 1.06, 0.02)
+      shelf.add(drum)
+      shelf.add(at(cyl(0.2, 0.2, 0.01, mat('#e8e2ea'), 24), x, 1.235, 0.02))
+    }
+    // jeux en vrac
+    for (let k = 0; k < 6; k++) shelf.add(at(box(0.18, 0.04, 0.2, mat(T.bookSpineColors()[k]), 0.01), -0.5 + k * 0.2, 0.1, 0.05, k * 0.3))
+    // lampe-boule violette
+    const bulbMat = ownMat('#f4ecff', { emissive: '#c9a3e6', emissiveIntensity: 2.2, rough: 0.3 })
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), bulbMat)
+    bulb.position.set(0.45, 1.7, 0)
+    shelf.add(bulb)
+    shelf.position.set(3.65, 0, 0.42)
+    N.add(shelf)
+    shelf.add(at(blob(1.9, 1.2), 0, 0, 0))
+    ;(N as THREE.Group).userData.gameboy = gameboy
+  }
+
+  // guitares devant le mur N
+  const bass = makeGuitar('#d8b27a', '#3b2a1c', true)
+  bass.position.set(0.85, 0, 0.55)
+  bass.rotation.y = 0.15
+  N.add(bass)
+  const guitar = makeGuitar('#b1361e', '#f3eee6', false)
+  guitar.position.set(1.75, 0, 0.6)
+  guitar.rotation.y = -0.1
+  N.add(guitar)
+  bass.userData = { kind: 'bass' }
+  guitar.userData = { kind: 'guitar' }
+
+  // =====================================================================
+  // MUR E · la fenêtre, le néon et la batterie (x local → z monde)
+  // =====================================================================
+  const fairyPositions: THREE.Vector3[] = []
+  let neonMesh!: THREE.Mesh
+  let neonLight!: THREE.PointLight
+  {
+    // cadre de fenêtre
+    const frame = mat('#f6f2f8', { rough: 0.5 })
+    const fw = 2.7
+    const fh = 2.2
+    const fy = 3.5
+    E.add(at(box(fw + 0.12, 0.1, 0.16, frame, 0.02), 0, fy - fh / 2, 0))
+    E.add(at(box(fw + 0.12, 0.1, 0.16, frame, 0.02), 0, fy + fh / 2, 0))
+    E.add(at(box(0.1, fh, 0.16, frame, 0.02), -fw / 2, fy, 0))
+    E.add(at(box(0.1, fh, 0.16, frame, 0.02), fw / 2, fy, 0))
+    E.add(at(box(0.08, fh, 0.12, frame, 0.02), 0, fy, -0.02))
+    // vitres
+    const glass = mat('#9fb6e8', { rough: 0.05, metal: 0.1, transparent: true, opacity: 0.18 })
+    const g1 = plane(fw - 0.1, fh - 0.1, glass)
+    g1.position.set(0, fy, -0.06)
+    E.add(g1)
+    // volet roulant à moitié baissé
+    const slats = T.canvas(256, 256, (g, w, h) => {
+      g.fillStyle = '#d7d2df'
+      g.fillRect(0, 0, w, h)
+      g.fillStyle = '#b5aec0'
+      for (let y = 0; y < h; y += 16) g.fillRect(0, y, w, 3)
+    })
+    slats.wrapT = THREE.RepeatWrapping
+    slats.repeat.set(1, 3)
+    const shutter = plane(fw - 0.1, fh * 0.55, mat('#ffffff', { map: slats, rough: 0.7 }))
+    shutter.position.set(0, fy + fh / 2 - (fh * 0.55) / 2 - 0.05, -0.1)
+    E.add(shutter)
+    E.add(at(box(fw, 0.06, 0.08, mat('#bdb5c8'), 0.02), 0, fy + fh / 2 - fh * 0.55 - 0.05, -0.1))
+    // rebord
+    E.add(at(box(fw + 0.4, 0.06, 0.32, frame, 0.02), 0, fy - fh / 2 - 0.05, 0.1))
+
+    // guirlande : autour de la fenêtre puis en rideau de chaque côté
+    for (let i = 0; i <= 14; i++) fairyPositions.push(new THREE.Vector3(-fw / 2 - 0.2 + (i / 14) * (fw + 0.4), fy + fh / 2 + 0.18 - Math.sin((i / 14) * Math.PI) * 0.1, 0.06))
+    for (const side of [-1, 1])
+      for (let i = 1; i <= 12; i++) fairyPositions.push(new THREE.Vector3(side * (fw / 2 + 0.2), fy + fh / 2 + 0.18 - i * 0.3, 0.06))
+
+    // tube néon
+    const tubeMat = ownMat('#ffd9a0', { emissive: '#ffb347', emissiveIntensity: 6, rough: 0.3 })
+    neonMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 2.9, 6, 16), tubeMat)
+    neonMesh.position.set(3.05, 1.85, 0.25)
+    neonMesh.userData = { kind: 'neon' }
+    E.add(neonMesh)
+    E.add(at(cyl(0.1, 0.12, 0.12, mat(C.black), 16), 3.05, 0.06, 0.25))
+    neonLight = new THREE.PointLight('#ff4a2e', 26, 9, 1.6)
+    neonLight.position.set(S - 0.5, 2.2, 3.05) // dans la pièce (pas dans le mur, pour rester allumé quand il se baisse)
+    root.add(neonLight)
+
+    // poster des martiens
+    hang(E, T.posterMartians(), 0.95, 1.35, 4.1, 3.4)
+
+    // ciel de nuit derrière la fenêtre
+    const sky = T.canvas(512, 256, (g, w, h) => {
+      const grd = g.createLinearGradient(0, 0, 0, h)
+      grd.addColorStop(0, '#120c24')
+      grd.addColorStop(0.7, '#3b2160')
+      grd.addColorStop(1, '#7b3f8f')
+      g.fillStyle = grd
+      g.fillRect(0, 0, w, h)
+      for (let i = 0; i < 70; i++) {
+        g.fillStyle = `rgba(255,255,255,${Math.random() * 0.8})`
+        g.fillRect(Math.random() * w, Math.random() * h * 0.6, 1.5, 1.5)
+      }
+      for (let x = 0; x < w; x += 26 + Math.random() * 20) {
+        const bh = 50 + Math.random() * 90
+        g.fillStyle = '#140d22'
+        g.fillRect(x, h - bh, 24, bh)
+        for (let k = 0; k < 8; k++) {
+          if (Math.random() < 0.4) {
+            g.fillStyle = Math.random() < 0.5 ? '#ffcf7a' : '#c9a3e6'
+            g.fillRect(x + 4 + Math.random() * 14, h - bh + 8 + Math.random() * (bh - 16), 3, 4)
+          }
+        }
+      }
+    })
+    // juste derrière l'ouverture : on ne le voit qu'à travers la fenêtre
+    const skyMesh = new THREE.Mesh(new THREE.PlaneGeometry(fw + 0.1, fh + 0.1), new THREE.MeshBasicMaterial({ map: sky, toneMapped: false }))
+    skyMesh.position.set(0, fy, -TH - 0.05)
+    E.add(skyMesh)
+
+    // ampli
+    E.add(at(box(0.6, 0.6, 0.45, mat('#1f1a22', { rough: 0.6 }), 0.04), -1.2, 0.3, 0.3))
+    E.add(at(box(0.5, 0.4, 0.01, mat('#3a3240', { rough: 1 }), 0.005), -1.2, 0.32, 0.53))
+  }
+
+  // caisson blanc + platine + clavier MIDI (contre le mur E, côté nord)
+  const cabinet = new THREE.Group()
+  {
+    const white = mat(C.white, { rough: 0.55 })
+    cabinet.add(at(box(1.05, 1.0, 1.9, white, 0.03), 0, 0.5, 0))
+    for (let k = 0; k < 4; k++) cabinet.add(at(box(0.02, 0.18, 1.6, mat('#ddd5e2'), 0.005), -0.53, 0.18 + k * 0.22, 0))
+    cabinet.add(at(blob(1.5, 2.3), 0, 0, 0))
+    cabinet.position.set(4.35, 0, -2.75)
+    root.add(cabinet)
+  }
+  const tt = new THREE.Group()
+  const platter = new THREE.Group()
+  const arm = new THREE.Group()
+  {
+    tt.add(at(box(0.95, 0.14, 1.0, mat('#2a2130', { rough: 0.4 }), 0.04), 0, 0.07, 0))
+    const p = cyl(0.44, 0.44, 0.04, mat('#3a3342', { rough: 0.5, metal: 0.3 }), 48)
+    platter.add(p)
+    platter.position.set(-0.05, 0.16, -0.06)
+    tt.add(platter)
+    arm.add(at(cyl(0.05, 0.06, 0.1, mat(C.metal, { metal: 0.7, rough: 0.3 })), 0, 0.05, 0))
+    const rod = cyl(0.012, 0.012, 0.7, mat(C.metal, { metal: 0.8, rough: 0.25 }), 8)
+    rod.rotation.x = Math.PI / 2
+    rod.position.set(0, 0.11, -0.33)
+    arm.add(rod)
+    arm.add(at(box(0.05, 0.03, 0.09, mat('#1a1620'), 0.01), 0, 0.1, -0.68))
+    arm.position.set(0.32, 0.14, 0.36)
+    arm.rotation.y = 0.5 // au repos
+    tt.add(arm)
+    tt.position.set(4.35, 1.0, -3.15)
+    root.add(tt)
+  }
+  const midi = new THREE.Group()
+  {
+    midi.add(box(0.36, 0.06, 0.75, mat('#2a2632', { rough: 0.5 }), 0.02))
+    for (let k = 0; k < 14; k++) {
+      const key = box(0.2, 0.025, 0.045, mat('#f4f0f6'), 0.005)
+      key.position.set(-0.05, 0.04, -0.33 + k * 0.05)
+      midi.add(key)
+    }
+    for (let k = 0; k < 4; k++) midi.add(at(cyl(0.02, 0.02, 0.03, mat('#e07a35'), 10), 0.12, 0.045, -0.25 + k * 0.08))
+    midi.position.set(4.3, 1.03, -2.15)
+    midi.rotation.y = 0.05
+    midi.userData = { kind: 'midi' }
+    root.add(midi)
+  }
+
+  // la batterie
+  const drums = new Map<DrumId, THREE.Object3D>()
+  {
+    const kit = new THREE.Group()
+    const shell = mat('#1c1824', { rough: 0.35, metal: 0.2 })
+    const head = mat('#f4f1f6', { rough: 0.6 })
+    const rim = mat('#cfcad6', { metal: 0.8, rough: 0.25 })
+    const cymbal = mat('#25212c', { rough: 0.45, metal: 0.4 })
+    const stand = mat('#a9a4b2', { metal: 0.8, rough: 0.3 })
+
+    const mkPad = (id: DrumId, r: number, depth: number, x: number, y: number, z: number, tilt = 0.25) => {
+      const g = new THREE.Group()
+      const sh = cyl(r, r, depth, shell, 32)
+      g.add(sh)
+      const hd = cyl(r * 0.98, r * 0.98, 0.012, head, 32)
+      hd.position.y = depth / 2 + 0.006
+      g.add(hd)
+      const rr = new THREE.Mesh(new THREE.TorusGeometry(r, 0.018, 8, 32), rim)
+      rr.rotation.x = Math.PI / 2
+      rr.position.y = depth / 2
+      g.add(rr)
+      g.position.set(x, y, z)
+      g.rotation.z = tilt
+      g.userData = { kind: 'drum', id }
+      kit.add(g)
+      drums.set(id, g)
+      return g
+    }
+    const mkStand = (x: number, z: number, h: number) => {
+      kit.add(at(cyl(0.02, 0.02, h, stand, 8), x, h / 2, z))
+      for (let k = 0; k < 3; k++) {
+        const leg = cyl(0.012, 0.012, 0.4, stand, 6)
+        leg.position.set(x + Math.cos(k * 2.1) * 0.15, 0.12, z + Math.sin(k * 2.1) * 0.15)
+        leg.rotation.set(Math.sin(k * 2.1) * 0.9, 0, -Math.cos(k * 2.1) * 0.9)
+        kit.add(leg)
+      }
+    }
+    // grosse caisse (couchée, peau vers le batteur)
+    const kick = new THREE.Group()
+    const ks = cyl(0.5, 0.5, 0.6, shell, 40)
+    ks.rotation.z = Math.PI / 2
+    kick.add(ks)
+    const kh = cyl(0.49, 0.49, 0.01, mat('#e9e4ec', { rough: 0.7 }), 40)
+    kh.rotation.z = Math.PI / 2
+    kh.position.x = -0.31
+    kick.add(kh)
+    kick.position.set(3.05, 0.5, 0.6)
+    kick.userData = { kind: 'drum', id: 'kick' }
+    kit.add(kick)
+    drums.set('kick', kick)
+    // pédale
+    kit.add(at(box(0.32, 0.05, 0.16, stand, 0.02), 2.55, 0.05, 0.6))
+
+    mkStand(2.25, 0.0, 0.95)
+    mkPad('snare', 0.3, 0.16, 2.25, 1.02, 0.0, 0.18)
+    mkPad('tom1', 0.24, 0.22, 2.85, 1.38, 0.25, 0.35)
+    mkPad('tom2', 0.24, 0.22, 2.85, 1.38, 0.95, 0.35)
+    mkStand(2.3, 1.45, 0.75)
+    mkPad('floortom', 0.33, 0.42, 2.3, 0.85, 1.45, 0.08)
+
+    const mkCymbal = (id: DrumId, r: number, x: number, y: number, z: number) => {
+      mkStand(x, z, y)
+      const c = new THREE.Group()
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.15, r, 0.03, 40), cymbal)
+      disc.castShadow = true
+      c.add(disc)
+      c.add(at(cyl(0.03, 0.03, 0.06, stand, 8), 0, 0.03, 0))
+      c.position.set(x, y + 0.02, z)
+      c.rotation.z = 0.18
+      c.userData = { kind: 'drum', id }
+      kit.add(c)
+      drums.set(id, c)
+    }
+    mkCymbal('hihat', 0.33, 2.15, 1.35, -0.75)
+    mkCymbal('crash', 0.45, 3.35, 2.05, -0.35)
+    mkCymbal('ride', 0.5, 3.35, 1.95, 1.75)
+
+    // tabouret + baguettes
+    kit.add(at(cyl(0.3, 0.3, 0.12, mat('#1f1a22', { rough: 0.8 }), 32), 1.45, 0.82, 0.55))
+    kit.add(at(cyl(0.03, 0.03, 0.76, stand, 8), 1.45, 0.38, 0.55))
+    for (const dz of [-0.04, 0.04]) {
+      const stick = cyl(0.015, 0.012, 0.7, mat('#e7c98f', { rough: 0.6 }), 8)
+      stick.rotation.set(Math.PI / 2, 0, 0.3)
+      stick.position.set(2.25, 1.13, dz)
+      kit.add(stick)
+    }
+    root.add(kit)
+  }
+
+  // =====================================================================
+  // MUR S · le bureau dev (x local → −x monde)
+  // =====================================================================
+  const code = new T.Screen(512, 320)
+  const daw = new T.Screen(512, 320)
+  const keyboardRgb: THREE.MeshStandardMaterial[] = []
+  let screenLight!: THREE.RectAreaLight
+  {
+    const desk = new THREE.Group()
+    const white = mat(C.white, { rough: 0.5 })
+    desk.add(at(box(3.3, 0.08, 1.35, white, 0.03), 0, 1.2, 0))
+    for (const x of [-1.5, 1.5]) {
+      desk.add(at(box(0.1, 1.16, 0.1, white, 0.02), x, 0.58, 0))
+      desk.add(at(box(0.12, 0.05, 1.2, white, 0.02), x, 0.03, 0))
+    }
+    // tapis de souris lumineux
+    desk.add(at(box(2.3, 0.02, 0.6, mat('#18141e', { rough: 0.9 }), 0.01), 0, 1.25, -0.28))
+    const rimMat = ownMat('#3ee6e0', { emissive: '#3ee6e0', emissiveIntensity: 2.2 })
+    keyboardRgb.push(rimMat)
+    desk.add(at(box(2.32, 0.012, 0.02, rimMat, 0.004), 0, 1.255, -0.58))
+    // clavier mécanique
+    desk.add(at(box(1.15, 0.06, 0.38, mat('#1b1820', { rough: 0.5 }), 0.02), -0.15, 1.29, -0.25))
+    const keyGlow = ownMat('#d0ff80', { emissive: '#a6ff4d', emissiveIntensity: 0.5 })
+    keyboardRgb.push(keyGlow)
+    desk.add(at(box(1.08, 0.02, 0.32, keyGlow, 0.01), -0.15, 1.33, -0.25))
+    desk.add(at(box(0.12, 0.05, 0.18, mat('#1b1820', { rough: 0.4 }), 0.04), 0.75, 1.28, -0.25))
+    // écrans
+    const mkMonitor = (x: number, scr: T.Screen, ry: number) => {
+      const m = new THREE.Group()
+      m.add(at(box(1.45, 0.9, 0.06, mat('#141118', { rough: 0.4 }), 0.03), 0, 0, 0))
+      const s = plane(1.37, 0.82, new THREE.MeshBasicMaterial({ map: scr.texture, toneMapped: false }))
+      s.position.z = -0.032
+      s.rotation.y = Math.PI
+      m.add(s)
+      m.add(at(box(0.08, 0.35, 0.06, mat('#141118'), 0.02), 0, -0.6, 0.05))
+      m.add(at(box(0.4, 0.03, 0.25, mat('#141118'), 0.01), 0, -0.76, 0.05))
+      m.position.set(x, 2.0, 0.3)
+      m.rotation.y = ry
+      desk.add(m)
+      return m
+    }
+    mkMonitor(0.75, code, 0.12)
+    mkMonitor(-0.75, daw, -0.12)
+    // webcam
+    const cam = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.018, 8, 20), ownMat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 1.2 }))
+    cam.position.set(0.0, 2.52, 0.33)
+    desk.add(cam)
+    // micro sur bras
+    const armMat = mat('#1a1620', { rough: 0.4 })
+    desk.add(at(cyl(0.04, 0.05, 0.12, armMat, 12), -1.45, 1.3, 0.45))
+    const a1 = cyl(0.018, 0.018, 0.9, armMat, 8)
+    a1.position.set(-1.35, 1.72, 0.25)
+    a1.rotation.set(0.45, 0, -0.25)
+    desk.add(a1)
+    const a2 = cyl(0.018, 0.018, 0.85, armMat, 8)
+    a2.position.set(-1.05, 2.0, -0.12)
+    a2.rotation.set(1.2, 0, -0.6)
+    desk.add(a2)
+    const mic = cyl(0.06, 0.05, 0.28, armMat, 16)
+    mic.position.set(-0.72, 1.78, -0.42)
+    mic.rotation.x = 0.4
+    desk.add(mic)
+    // casque
+    const hp = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 24, Math.PI), mat('#1d1a22'))
+    hp.position.set(1.25, 1.27, -0.1)
+    hp.rotation.x = -Math.PI / 2
+    desk.add(hp)
+    desk.add(at(blob(3.8, 1.8), 0, -0, 0))
+    desk.position.set(-0.3, 0, 4.3)
+    root.add(desk)
+
+    screenLight = new THREE.RectAreaLight('#9fd6ff', 3, 2.6, 0.9)
+    screenLight.position.set(-0.3, 2.0, 4.2)
+    screenLight.lookAt(-0.3, 1.4, 2)
+    root.add(screenLight)
+
+    // chaise
+    const chair = new THREE.Group()
+    const leather = mat('#221b2b', { rough: 0.55 })
+    chair.add(at(box(0.75, 0.16, 0.7, leather, 0.07), 0, 0.85, 0))
+    const back = box(0.72, 0.95, 0.14, leather, 0.07)
+    back.position.set(0, 1.4, -0.36)
+    back.rotation.x = 0.12
+    chair.add(back)
+    for (const x of [-0.42, 0.42]) chair.add(at(box(0.08, 0.06, 0.5, leather, 0.03), x, 1.12, 0.02))
+    chair.add(at(cyl(0.04, 0.04, 0.5, mat(C.metal, { metal: 0.6, rough: 0.3 }), 10), 0, 0.5, 0))
+    for (let k = 0; k < 5; k++) {
+      const leg = box(0.07, 0.05, 0.42, mat('#1a1620'), 0.02)
+      const a = (k / 5) * Math.PI * 2
+      leg.position.set(Math.sin(a) * 0.2, 0.12, Math.cos(a) * 0.2)
+      leg.rotation.y = a
+      chair.add(leg)
+    }
+    chair.add(at(blob(1.2, 1.2), 0, 0, 0))
+    chair.position.set(-0.25, 0, 2.95)
+    chair.rotation.y = 0.25
+    root.add(chair)
+
+    // au mur : panneau perforé, enceintes, photos
+    const peg = new THREE.Group()
+    peg.add(box(2.1, 1.55, 0.05, mat('#ffffff', { map: T.pegboardTexture(), rough: 0.6 }), 0.02))
+    // clavier RGB accroché
+    peg.add(at(box(1.2, 0.08, 0.32, mat('#191620', { rough: 0.5 }), 0.02), 0, -0.55, 0.18))
+    const rgb = ownMat('#3ee6e0', { emissive: '#3ee6e0', emissiveIntensity: 2.5 })
+    keyboardRgb.push(rgb)
+    peg.add(at(box(1.22, 0.02, 0.34, rgb, 0.005), 0, -0.6, 0.18))
+    peg.add(at(plane(0.3, 0.22, mat('#ffffff', { map: T.photoTexture(10) })), -0.75, 0.35, 0.04))
+    peg.add(at(plane(0.3, 0.22, mat('#ffffff', { map: T.photoTexture(330) })), -0.75, 0.08, 0.04))
+    peg.add(at(plane(0.34, 0.26, mat('#ffffff', { map: T.photoTexture(20) })), 0.75, 0.15, 0.04))
+    peg.add(at(box(0.14, 0.2, 0.02, mat('#3a7bd5'), 0.01), 0.25, 0.05, 0.06))
+    peg.position.set(0.3, 3.55, 0.04)
+    Sw.add(peg)
+    const speaker = (x: number) => {
+      Sw.add(at(box(0.75, 0.06, 0.45, mat('#2a2130'), 0.02), x, 2.75, 0.22))
+      Sw.add(at(box(0.42, 0.6, 0.4, mat('#f3eef6', { rough: 0.5 }), 0.04), x, 3.08, 0.24))
+      const woofer = cyl(0.13, 0.13, 0.02, mat('#1c1922'), 24)
+      woofer.rotation.x = Math.PI / 2
+      woofer.position.set(x, 3.0, 0.45)
+      Sw.add(woofer)
+      const tw = cyl(0.05, 0.05, 0.02, mat('#1c1922'), 16)
+      tw.rotation.x = Math.PI / 2
+      tw.position.set(x, 3.25, 0.45)
+      Sw.add(tw)
+    }
+    speaker(2.0)
+    speaker(-1.4)
+    hang(Sw, T.photoTexture(200), 0.7, 0.9, -2.6, 3.5, '#111015')
+    hang(Sw, T.photoTexture(180), 0.5, 0.4, -2.7, 2.2)
+    hang(Sw, T.photoTexture(260), 0.5, 0.4, -3.3, 2.0)
+  }
+
+  // =====================================================================
+  // MUR W · le coin ambre (x local → −z monde)
+  // =====================================================================
+  let whiteboard!: THREE.Object3D
+  let lampMesh!: THREE.Group
+  let lampLight!: THREE.SpotLight
+  let lampBulb!: THREE.MeshStandardMaterial
+  let plush!: THREE.Group
+  let steam!: THREE.Points
+  {
+    // étagère ambre
+    const shelf = new THREE.Group()
+    const white = mat(C.white, { rough: 0.55 })
+    shelf.add(at(box(1.7, 3.3, 0.06, white, 0.02), 0, 1.65, -0.32))
+    shelf.add(at(box(0.08, 3.3, 0.7, white, 0.02), -0.81, 1.65, 0))
+    shelf.add(at(box(0.08, 3.3, 0.7, white, 0.02), 0.81, 1.65, 0))
+    shelf.add(at(box(0.06, 3.3, 0.7, white, 0.02), 0, 1.65, 0))
+    const levels = [0.04, 0.85, 1.65, 2.45, 3.27]
+    for (const y of levels) shelf.add(at(box(1.7, 0.07, 0.7, white, 0.02), 0, y, 0))
+    const spines = T.bookSpineColors()
+    let k = 0
+    for (const [li, side] of [
+      [0, -1],
+      [1, 1],
+      [1, -1],
+      [2, -1],
+      [3, 1],
+    ] as const) {
+      let x = side < 0 ? -0.74 : 0.06
+      while (x < (side < 0 ? -0.1 : 0.7)) {
+        const bw = 0.05 + ((k * 37) % 5) * 0.012
+        const bh = 0.5 + ((k * 13) % 4) * 0.06
+        shelf.add(at(box(bw, bh, 0.45, mat(spines[k % spines.length], { rough: 0.8 }), 0.008), x + bw / 2, levels[li] + 0.04 + bh / 2, 0.05))
+        x += bw + 0.008
+        k++
+      }
+    }
+    // figurines
+    shelf.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), mat('#d64532')), 0.3, 2.6, 0.05))
+    shelf.add(at(cyl(0.06, 0.08, 0.3, mat('#efe6d6'), 12), 0.55, 2.64, 0.05))
+    // bouteilles et verres en contre-jour, en haut
+    const glassMat = mat('#ffb347', { emissive: '#ff9a2e', emissiveIntensity: 0.25, rough: 0.2, transparent: true, opacity: 0.85 })
+    for (let i = 0; i < 6; i++) {
+      const h = 0.35 + ((i * 7) % 3) * 0.1
+      const b = cyl(0.06, 0.07, h, i % 2 ? glassMat : mat('#4a2a14', { rough: 0.3 }), 12)
+      b.position.set(-0.65 + i * 0.26, 3.3 + h / 2, 0)
+      shelf.add(b)
+      shelf.add(at(cyl(0.022, 0.03, 0.12, b.material as THREE.Material, 8), -0.65 + i * 0.26, 3.3 + h + 0.06, 0))
+    }
+    shelf.add(at(blob(2.2, 1.2), 0, 0, 0.1))
+    shelf.position.set(-2.85, 0, 0.38)
+    W.add(shelf)
+
+    hang(W, T.posterCodes(), 1.15, 1.55, -2.85, 4.38)
+
+    // bureau en bois (posé au sol, monde)
+    const desk = new THREE.Group()
+    const wood = mat(C.wood, { rough: 0.7 })
+    const legM = mat('#1f1b24', { rough: 0.5, metal: 0.3 })
+    desk.add(at(box(2.9, 0.08, 1.25, wood, 0.02), 0, 1.15, 0))
+    for (const x of [-1.38, 1.38]) {
+      desk.add(at(box(0.06, 1.12, 0.06, legM, 0.01), x, 0.56, 0.55))
+      desk.add(at(box(0.06, 1.12, 0.06, legM, 0.01), x, 0.56, -0.55))
+      desk.add(at(box(0.06, 0.06, 1.1, legM, 0.01), x, 0.06, 0))
+    }
+    // rehausse en bois + écrans éteints
+    desk.add(at(box(1.6, 0.14, 0.4, mat(C.woodDark, { rough: 0.6 }), 0.04), 0.2, 1.26, 0.35))
+    for (const [x, ry] of [
+      [-0.45, -0.25],
+      [0.55, 0.12],
+    ] as const) {
+      const m = new THREE.Group()
+      m.add(box(1.2, 0.75, 0.05, mat('#121016', { rough: 0.25, metal: 0.2 }), 0.02))
+      m.add(at(box(0.07, 0.3, 0.05, mat('#121016'), 0.02), 0, -0.5, 0.05))
+      m.position.set(x, 1.95, 0.45)
+      m.rotation.y = ry
+      desk.add(m)
+    }
+    // clavier, papiers, chips
+    desk.add(at(box(0.95, 0.04, 0.32, mat('#3c3a44', { rough: 0.6 }), 0.015), 0.1, 1.21, -0.2))
+    desk.add(at(box(0.6, 0.01, 0.45, mat('#f7f3ea', { rough: 0.9 }), 0.004), -0.85, 1.195, -0.05, 0.3))
+    desk.add(at(box(0.5, 0.01, 0.4, mat('#fbf7f0', { rough: 0.9 }), 0.004), -0.75, 1.205, 0.05, -0.2))
+    desk.add(at(box(0.3, 0.05, 0.22, mat('#ff7a2e', { rough: 0.4 }), 0.02), -0.25, 1.215, 0.15, 0.4))
+    // baguettes de batterie oubliées
+    for (const dz of [0, 0.05]) {
+      const st = cyl(0.014, 0.011, 0.68, mat('#e7c98f', { rough: 0.6 }), 8)
+      st.rotation.set(0, 0, Math.PI / 2)
+      st.rotation.y = 0.4
+      st.position.set(0.55, 1.205, -0.35 + dz)
+      desk.add(st)
+    }
+    // théière en fonte
+    const pts = [
+      [0, 0],
+      [0.16, 0],
+      [0.2, 0.05],
+      [0.22, 0.13],
+      [0.19, 0.22],
+      [0.1, 0.27],
+      [0.05, 0.28],
+      [0.05, 0.31],
+      [0, 0.32],
+    ].map(([x, y]) => new THREE.Vector2(x, y))
+    const teapot = new THREE.Group()
+    const iron = mat('#24212b', { rough: 0.55, metal: 0.5 })
+    teapot.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 24), iron))
+    const spout = cyl(0.025, 0.04, 0.18, iron, 10)
+    spout.rotation.z = -0.9
+    spout.position.set(0.26, 0.16, 0)
+    teapot.add(spout)
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.012, 6, 20, Math.PI), iron)
+    handle.position.y = 0.3
+    teapot.add(handle)
+    teapot.add(at(cyl(0.2, 0.2, 0.02, mat('#2e2a36'), 24), 0, -0.01, 0))
+    teapot.position.set(0.85, 1.2, -0.05)
+    teapot.traverse((o) => (o.castShadow = true))
+    desk.add(teapot)
+    // vapeur
+    const steamGeo = new THREE.BufferGeometry()
+    const sp = new Float32Array(24 * 3)
+    steamGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3))
+    steam = new THREE.Points(
+      steamGeo,
+      new THREE.PointsMaterial({ color: '#f3e9ff', size: 0.07, transparent: true, opacity: 0.35, depthWrite: false }),
+    )
+    steam.position.set(1.12, 1.55, -0.05)
+    steam.userData.seed = Array.from({ length: 24 }, () => Math.random())
+    desk.add(steam)
+
+    // lampe articulée avec ses chaînes
+    lampMesh = new THREE.Group()
+    const lampM = mat('#8c9186', { rough: 0.45, metal: 0.35 })
+    lampMesh.add(at(cyl(0.2, 0.22, 0.04, lampM, 24), 0, 0.02, 0))
+    const l1 = cyl(0.02, 0.02, 0.9, lampM, 8)
+    l1.position.set(0.08, 0.45, 0)
+    l1.rotation.z = -0.2
+    lampMesh.add(l1)
+    const l2 = cyl(0.02, 0.02, 0.75, lampM, 8)
+    l2.position.set(-0.1, 1.0, 0)
+    l2.rotation.z = 1.1
+    lampMesh.add(l2)
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.2, 0.3, 24, 1, true), mat('#8c9186', { rough: 0.45, metal: 0.35 }))
+    ;(shade.material as THREE.Material).side = THREE.DoubleSide
+    shade.position.set(-0.45, 1.05, 0)
+    shade.rotation.z = 0.7
+    shade.castShadow = true
+    lampMesh.add(shade)
+    lampBulb = ownMat('#fff3d6', { emissive: '#ffd59a', emissiveIntensity: 4 })
+    lampMesh.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), lampBulb), -0.5, 0.98, 0))
+    for (let c = 0; c < 2; c++) {
+      const chain = new THREE.Mesh(new THREE.TorusGeometry(0.12 + c * 0.04, 0.008, 4, 24, Math.PI * 1.2), mat('#d9d4c6', { metal: 0.9, rough: 0.2 }))
+      chain.position.set(-0.38, 0.95 - c * 0.05, 0.02)
+      chain.rotation.set(0.3, 0.2, Math.PI + c * 0.3)
+      lampMesh.add(chain)
+    }
+    lampMesh.position.set(-1.05, 1.19, 0.3)
+    lampMesh.rotation.y = 0.3
+    lampMesh.userData = { kind: 'lamp' }
+    desk.add(lampMesh)
+    lampLight = new THREE.SpotLight('#ffcf8a', 14, 5, 0.75, 0.6, 1.5)
+    lampLight.position.set(-1.45, 2.25, 0.3)
+    lampLight.target.position.set(-1.0, 1.1, -0.1)
+    desk.add(lampLight, lampLight.target)
+
+    // peluche sur l'écran
+    plush = new THREE.Group()
+    const fur = mat('#f2f0ec', { rough: 0.95 })
+    plush.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), fur), 0, 0, 0))
+    plush.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), mat('#e8642c', { rough: 0.95 })), 0, 0.2, 0))
+    plush.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), mat('#f3d1b5', { rough: 0.95 })), 0, 0.2, -0.04))
+    for (const x of [-0.04, 0.04]) plush.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), mat('#111')), x, 0.22, -0.145))
+    plush.position.set(-0.3, 2.47, 0.42)
+    plush.userData = { kind: 'plush' }
+    plush.traverse((o) => (o.castShadow = true))
+    desk.add(plush)
+
+    desk.add(at(blob(3.4, 1.7), 0, 0, 0))
+    desk.position.set(-4.25, 0, -0.35)
+    desk.rotation.y = -Math.PI / 2
+    root.add(desk)
+
+    // tableau blanc = le contact
+    whiteboard = hang(W, T.whiteboardTexture(), 2.5, 1.56, 0.35, 3.35)
+    whiteboard.userData = { kind: 'whiteboard' }
+    hang(W, T.photoTexture(30), 0.42, 0.55, -1.25, 3.85, '#3a2a1e')
+    hang(W, T.photoTexture(300), 0.42, 0.55, -1.25, 3.05, '#3a2a1e')
+    hang(W, T.crossingSignTexture(), 0.85, 0.85, 3.4, 4.15)
+  }
+
+  // =====================================================================
+  // L'ovni, dehors
+  // =====================================================================
+  const ufo = new THREE.Group()
+  {
+    const hull = new THREE.Mesh(new THREE.SphereGeometry(0.6, 32, 12), mat('#cfd3dc', { metal: 0.7, rough: 0.25 }))
+    hull.scale.set(1, 0.22, 1)
+    ufo.add(hull)
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.26, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+      mat('#9ff7ee', { emissive: '#3ee6e0', emissiveIntensity: 1.6, transparent: true, opacity: 0.9 }),
+    )
+    dome.position.y = 0.08
+    ufo.add(dome)
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2
+      const l = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), mat('#fff', { emissive: i % 2 ? '#ff4a2e' : '#ffb347', emissiveIntensity: 5 }))
+      l.position.set(Math.cos(a) * 0.5, -0.02, Math.sin(a) * 0.5)
+      ufo.add(l)
+    }
+    ufo.position.set(6.2, 3.6, -9)
+    ufo.visible = false
+    ufo.userData = { kind: 'ufo' }
+    root.add(ufo)
+  }
+
+  // =====================================================================
+  // Lumières
+  // =====================================================================
+  const hemi = new THREE.HemisphereLight('#8a62b8', '#1d1326', 0.9)
+  root.add(hemi)
+  const violet = new THREE.RectAreaLight('#9b5cff', 2.2, 10, 10)
+  violet.position.set(0, 6.5, 0)
+  violet.lookAt(0, 0, 0)
+  root.add(violet)
+  const violetPoints = [
+    new THREE.PointLight('#a060ff', 22, 11, 1.4),
+    new THREE.PointLight('#a060ff', 18, 11, 1.4),
+  ]
+  violetPoints[0].position.set(-3.2, 4.6, -3.6)
+  violetPoints[1].position.set(-2.2, 4.4, 3.8)
+  root.add(...violetPoints)
+
+  const amber = new THREE.SpotLight('#ffa63a', 34, 9, 0.62, 0.6, 1.4)
+  amber.position.set(-2.4, 5.2, 2.85)
+  amber.target.position.set(-4.9, 2.6, 2.85)
+  amber.castShadow = true
+  amber.shadow.mapSize.set(1024, 1024)
+  amber.shadow.bias = -0.0008
+  amber.shadow.radius = 5
+  root.add(amber, amber.target)
+  const amberGlow = new THREE.PointLight('#ff9a2e', 7, 3.5, 1.6)
+  amberGlow.position.set(-4.6, 3.75, 2.85)
+  root.add(amberGlow)
+
+  const fairyGlow = new THREE.PointLight('#ffcf7a', 6, 5, 1.6)
+  fairyGlow.position.set(4.4, 4.2, 0)
+  root.add(fairyGlow)
+
+  // guirlande instanciée
+  const fairy = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.035, 8, 6),
+    new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }),
+    fairyPositions.length,
+  )
+  {
+    const m4 = new THREE.Matrix4()
+    const wp = new THREE.Vector3()
+    E.updateMatrixWorld(true)
+    fairyPositions.forEach((p, i) => {
+      wp.copy(p)
+      // positions locales au mur E : on les ajoute directement au groupe du mur
+      m4.makeTranslation(wp.x, wp.y, wp.z)
+      fairy.setMatrixAt(i, m4)
+      fairy.setColorAt(i, new THREE.Color('#ffcf7a').multiplyScalar(3))
+    })
+    E.add(fairy)
+  }
+
+  return {
+    root,
+    walls,
+    vinyls,
+    turntable: { platter, arm },
+    drums,
+    guitars: { bass, guitar },
+    midi,
+    screens: { code, daw },
+    ufo,
+    neon: { mesh: neonMesh, light: neonLight },
+    lamp: { mesh: lampMesh, light: lampLight, bulb: lampBulb },
+    whiteboard,
+    gameboy: (N as THREE.Group).userData.gameboy,
+    plush,
+    steam,
+    fairy,
+    lights: { violet, violetPoints, amber, amberGlow, screen: screenLight, hemi, fairyGlow },
+    keyboardRgb,
+  }
+}
+
+// ---------- Objets réutilisables ----------
+function makeDisc(p: Project | null) {
+  const g = new THREE.Group()
+  const vinyl = cyl(0.47, 0.47, 0.012, mat('#121015', { rough: 0.25, metal: 0.2 }), 48)
+  g.add(vinyl)
+  const grooves = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.46, 48, 4), mat('#1e1a24', { rough: 0.15, metal: 0.3 }))
+  grooves.rotation.x = -Math.PI / 2
+  grooves.position.y = 0.0065
+  g.add(grooves)
+  const label = cyl(0.15, 0.15, 0.014, mat(p ? p.colors.accent : '#e07a35', { rough: 0.6 }), 32)
+  g.add(label)
+  g.add(at(cyl(0.015, 0.015, 0.03, mat('#cfcad6', { metal: 0.8 }), 8), 0, 0, 0))
+  return g
+}
+
+function makeGuitar(body: string, guard: string, isBass: boolean) {
+  const g = new THREE.Group()
+  // corps en forme, extrudé avec biseau
+  const s = new THREE.Shape()
+  s.moveTo(0, 0)
+  s.bezierCurveTo(0.34, 0, 0.4, 0.22, 0.3, 0.34)
+  s.bezierCurveTo(0.24, 0.42, 0.3, 0.55, 0.32, 0.64)
+  s.bezierCurveTo(0.34, 0.8, 0.2, 0.86, 0.12, 0.8)
+  s.lineTo(0.07, 0.76)
+  s.lineTo(-0.07, 0.76)
+  s.lineTo(-0.16, 0.84)
+  s.bezierCurveTo(-0.32, 0.86, -0.36, 0.7, -0.32, 0.6)
+  s.bezierCurveTo(-0.28, 0.5, -0.26, 0.42, -0.3, 0.34)
+  s.bezierCurveTo(-0.4, 0.22, -0.34, 0, 0, 0)
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 3 })
+  geo.translate(0, 0, -0.04)
+  const b = new THREE.Mesh(geo, mat(body, { rough: 0.3, metal: 0.05 }))
+  b.castShadow = true
+  g.add(b)
+  const pg = new THREE.Mesh(new THREE.ShapeGeometry(s), mat(guard, { rough: 0.5 }))
+  pg.scale.set(0.55, 0.55, 1)
+  pg.position.set(0.05, 0.12, 0.068)
+  g.add(pg)
+  const neckL = isBass ? 1.15 : 0.95
+  g.add(at(box(0.07, neckL, 0.05, mat('#d9b47e', { rough: 0.6 }), 0.015), 0, 0.76 + neckL / 2, 0))
+  g.add(at(box(0.12, 0.26, 0.04, mat(isBass ? '#d9b47e' : body, { rough: 0.5 }), 0.02), 0.02, 0.76 + neckL + 0.12, 0))
+  for (let k = 0; k < (isBass ? 4 : 6); k++) {
+    const str = cyl(0.002, 0.002, neckL + 0.55, mat('#e8e4ec', { metal: 0.9 }), 4)
+    str.position.set(-0.024 + k * (0.048 / (isBass ? 3 : 5)), 0.5 + neckL / 2 + 0.12, 0.05)
+    str.userData.string = true
+    g.add(str)
+  }
+  // pied
+  const stand = mat('#1c1922', { rough: 0.5 })
+  g.add(at(box(0.5, 0.04, 0.35, stand, 0.02), 0, 0.02, 0.05))
+  g.add(at(box(0.04, 0.6, 0.04, stand, 0.01), 0, 0.3, -0.12))
+  // la guitare repose inclinée sur son pied
+  const tilt = new THREE.Group()
+  tilt.add(...g.children.splice(0, g.children.length - 2))
+  tilt.position.set(0, 0.18, 0)
+  tilt.rotation.x = -0.16
+  g.add(tilt)
+  g.add(at(blob(0.8, 0.6), 0, 0, 0))
+  return g
+}

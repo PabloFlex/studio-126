@@ -1,0 +1,752 @@
+import * as THREE from 'three'
+import type { Project } from '../data/projects'
+
+// Tout ce qui est imprimé, dessiné ou affiché dans la pièce est peint ici, en canvas.
+// Pas d'image externe : les posters sont des créations originales dans l'esprit de la vraie pièce.
+
+type Ctx = CanvasRenderingContext2D
+
+export function canvas(w: number, h: number, draw: (g: Ctx, w: number, h: number) => void) {
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  draw(c.getContext('2d')!, w, h)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  return t
+}
+
+const rand = mulberry(126)
+function mulberry(a: number) {
+  return () => {
+    a |= 0
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function wrap(g: Ctx, text: string, x: number, y: number, maxW: number, lh: number) {
+  const words = text.split(' ')
+  let line = ''
+  for (const w of words) {
+    const test = line ? line + ' ' + w : w
+    if (g.measureText(test).width > maxW && line) {
+      g.fillText(line, x, y)
+      line = w
+      y += lh
+    } else line = test
+  }
+  g.fillText(line, x, y)
+  return y
+}
+
+function grain(g: Ctx, w: number, h: number, alpha = 0.06) {
+  const img = g.getImageData(0, 0, w, h)
+  for (let i = 0; i < img.data.length; i += 4) {
+    const n = (rand() - 0.5) * 255 * alpha
+    img.data[i] += n
+    img.data[i + 1] += n
+    img.data[i + 2] += n
+  }
+  g.putImageData(img, 0, 0)
+}
+
+// ---------- Pochettes ----------
+export function coverTexture(p: Project) {
+  return canvas(512, 512, (g, w, h) => {
+    const draw = COVERS[p.slug] ?? COVERS.blank
+    draw(g, w, h, p)
+    grain(g, w, h, 0.05)
+    // usure des coins
+    g.strokeStyle = 'rgba(255,255,255,.12)'
+    g.lineWidth = 3
+    g.strokeRect(1.5, 1.5, w - 3, h - 3)
+  })
+}
+
+export function blankCoverTexture() {
+  return canvas(512, 512, (g, w, h) => {
+    COVERS.blank(g, w, h, null)
+    grain(g, w, h, 0.04)
+  })
+}
+
+const COVERS: Record<string, (g: Ctx, w: number, h: number, p: Project | null) => void> = {
+  daphne(g, w, h) {
+    const grd = g.createRadialGradient(w * 0.45, h * 0.4, 20, w / 2, h / 2, w * 0.75)
+    grd.addColorStop(0, '#a3262d')
+    grd.addColorStop(1, '#4a070c')
+    g.fillStyle = grd
+    g.fillRect(0, 0, w, h)
+    g.strokeStyle = '#c9a24a'
+    g.lineWidth = 4
+    g.strokeRect(28, 28, w - 56, h - 56)
+    g.lineWidth = 1.5
+    g.strokeRect(40, 40, w - 80, h - 80)
+    // sceau de cire
+    g.fillStyle = '#7a0f16'
+    g.beginPath()
+    for (let i = 0; i <= 24; i++) {
+      const a = (i / 24) * Math.PI * 2
+      const r = 62 + (i % 2 ? 6 : 0) + rand() * 4
+      g.lineTo(w / 2 + Math.cos(a) * r, h * 0.56 + Math.sin(a) * r)
+    }
+    g.fill()
+    g.fillStyle = '#9e1a22'
+    g.beginPath()
+    g.arc(w / 2, h * 0.56, 46, 0, Math.PI * 2)
+    g.fill()
+    g.fillStyle = '#e3c27a'
+    g.font = 'italic 64px "Instrument Serif"'
+    g.textAlign = 'center'
+    g.fillText('D', w / 2, h * 0.56 + 22)
+    g.fillStyle = '#f4ead6'
+    g.font = 'italic 44px "Instrument Serif"'
+    g.fillText('Les Chroniques', w / 2, 118)
+    g.font = '36px "Instrument Serif"'
+    g.fillText('de Daphné', w / 2, 160)
+    g.font = '15px "IBM Plex Mono"'
+    g.fillStyle = '#c9a24a'
+    g.fillText('— VOL. I —', w / 2, h - 70)
+  },
+  'olivier-ometz'(g, w, h) {
+    g.fillStyle = '#f6f0e6'
+    g.fillRect(0, 0, w, h)
+    // lignes de niveau
+    g.strokeStyle = '#e07a35'
+    for (let k = 0; k < 14; k++) {
+      g.lineWidth = k % 4 === 0 ? 2.2 : 1
+      g.beginPath()
+      for (let i = 0; i <= 64; i++) {
+        const a = (i / 64) * Math.PI * 2
+        const r = 20 + k * 17 + Math.sin(a * 3 + k * 0.4) * 9 + Math.cos(a * 5 - k) * 5
+        g.lineTo(w * 0.62 + Math.cos(a) * r, h * 0.62 + Math.sin(a) * r * 0.8)
+      }
+      g.closePath()
+      g.stroke()
+    }
+    // boussole
+    g.save()
+    g.translate(96, 110)
+    g.strokeStyle = '#2b211a'
+    g.lineWidth = 2
+    g.beginPath()
+    g.arc(0, 0, 40, 0, Math.PI * 2)
+    g.stroke()
+    g.fillStyle = '#e07a35'
+    g.beginPath()
+    g.moveTo(0, -34)
+    g.lineTo(8, 0)
+    g.lineTo(-8, 0)
+    g.fill()
+    g.fillStyle = '#2b211a'
+    g.beginPath()
+    g.moveTo(0, 34)
+    g.lineTo(8, 0)
+    g.lineTo(-8, 0)
+    g.fill()
+    g.restore()
+    g.fillStyle = '#2b211a'
+    g.font = '58px "Instrument Serif"'
+    g.fillText('Olivier', 40, h - 112)
+    g.font = 'italic 58px "Instrument Serif"'
+    g.fillStyle = '#e07a35'
+    g.fillText('Ometz', 40, h - 62)
+    g.font = '14px "IBM Plex Mono"'
+    g.fillStyle = '#74604f'
+    g.fillText('EXPÉDITIONS · 69°N', 42, h - 32)
+  },
+  'back-to-black'(g, w, h) {
+    g.fillStyle = '#fffaf1'
+    g.fillRect(0, 0, w, h)
+    // trame BD
+    g.fillStyle = '#e9b949'
+    for (let y = 0; y < h; y += 14)
+      for (let x = (y / 14) % 2 ? 7 : 0; x < w; x += 14) {
+        const r = 2 + 4.5 * (1 - y / h)
+        g.beginPath()
+        g.arc(x, y, r, 0, Math.PI * 2)
+        g.fill()
+      }
+    // vinyle qui sort
+    g.fillStyle = '#1a1614'
+    g.beginPath()
+    g.arc(w * 0.66, h * 0.5, 150, 0, Math.PI * 2)
+    g.fill()
+    g.strokeStyle = '#3a322e'
+    for (let r = 60; r < 148; r += 8) {
+      g.beginPath()
+      g.arc(w * 0.66, h * 0.5, r, 0, Math.PI * 2)
+      g.stroke()
+    }
+    g.fillStyle = '#e2763a'
+    g.beginPath()
+    g.arc(w * 0.66, h * 0.5, 44, 0, Math.PI * 2)
+    g.fill()
+    // pochette (contour BD épais)
+    g.fillStyle = '#2f7f7a'
+    g.fillRect(30, 90, 250, 330)
+    g.strokeStyle = '#2a2420'
+    g.lineWidth = 8
+    g.strokeRect(30, 90, 250, 330)
+    g.fillStyle = '#fffaf1'
+    g.font = '46px Shrikhand'
+    g.fillText('Back To', 46, 180)
+    g.fillText('Black', 46, 236)
+    g.font = '15px "IBM Plex Mono"'
+    g.fillText('SHOP · OBI · RARE', 48, 396)
+  },
+  'lucie-krausch'(g, w, h) {
+    g.fillStyle = '#f3f3f0'
+    g.fillRect(0, 0, w, h)
+    g.strokeStyle = 'rgba(17,23,112,.15)'
+    g.lineWidth = 1
+    for (let x = 0; x < w; x += 16) {
+      g.beginPath()
+      g.moveTo(x, 0)
+      g.lineTo(x, h)
+      g.stroke()
+    }
+    for (let y = 0; y < h; y += 16) {
+      g.beginPath()
+      g.moveTo(0, y)
+      g.lineTo(w, y)
+      g.stroke()
+    }
+    // plan
+    g.strokeStyle = '#111770'
+    g.lineWidth = 5
+    g.strokeRect(70, 90, 370, 250)
+    g.beginPath()
+    g.moveTo(250, 90)
+    g.lineTo(250, 230)
+    g.moveTo(70, 230)
+    g.lineTo(190, 230)
+    g.moveTo(320, 230)
+    g.lineTo(440, 230)
+    g.stroke()
+    g.lineWidth = 1.5
+    g.beginPath()
+    g.arc(190, 230, 60, -Math.PI / 2, 0)
+    g.stroke()
+    g.fillStyle = '#111770'
+    g.font = '13px "IBM Plex Mono"'
+    g.fillText('SÉJOUR · 32 m²', 280, 170)
+    g.fillText('CHAMBRE', 100, 290)
+    g.font = '44px "Instrument Serif"'
+    g.fillText('Lucie Krausch', 70, 420)
+    g.font = '13px "IBM Plex Mono"'
+    g.fillText('ARCHITECTURE D’INTÉRIEUR · SCÉNO', 72, 450)
+  },
+  millie(g, w, h) {
+    const grd = g.createLinearGradient(0, 0, 0, h)
+    grd.addColorStop(0, '#2c1535')
+    grd.addColorStop(1, '#090113')
+    g.fillStyle = grd
+    g.fillRect(0, 0, w, h)
+    for (let i = 0; i < 120; i++) {
+      g.fillStyle = `rgba(${200 + rand() * 55},${160 + rand() * 80},255,${0.3 + rand() * 0.7})`
+      const s = rand() * 2.4
+      g.fillRect(rand() * w, rand() * h, s, s)
+    }
+    // étoile
+    g.save()
+    g.translate(w / 2, h * 0.42)
+    g.fillStyle = '#c28de2'
+    g.shadowColor = '#c28de2'
+    g.shadowBlur = 30
+    g.beginPath()
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 26 : 78
+      const a = (i / 10) * Math.PI * 2 - Math.PI / 2
+      g.lineTo(Math.cos(a) * r, Math.sin(a) * r)
+    }
+    g.fill()
+    g.restore()
+    g.fillStyle = '#fbf4ff'
+    g.textAlign = 'center'
+    g.font = 'italic 50px "Instrument Serif"'
+    g.fillText('Millie’s', w / 2, h * 0.72)
+    g.font = '30px "Instrument Serif"'
+    g.fillText('Magic World', w / 2, h * 0.8)
+  },
+  blank(g, w, h) {
+    g.fillStyle = '#f1e8f7'
+    g.fillRect(0, 0, w, h)
+    g.strokeStyle = 'rgba(36,26,46,.25)'
+    g.setLineDash([10, 10])
+    g.lineWidth = 3
+    g.strokeRect(40, 40, w - 80, h - 80)
+    g.setLineDash([])
+    g.fillStyle = '#2a2130'
+    g.textAlign = 'center'
+    g.font = '64px Caveat'
+    g.fillText('ta pochette', w / 2, h * 0.45)
+    g.fillText('ici ?', w / 2, h * 0.58)
+    g.fillStyle = '#e07a35'
+    g.font = '40px Caveat'
+    g.fillText('→ écris-moi', w / 2, h * 0.74)
+  },
+}
+
+// ---------- Posters ----------
+export function posterUfo() {
+  return canvas(360, 520, (g, w, h) => {
+    g.fillStyle = '#4f7f80'
+    g.fillRect(0, 0, w, h)
+    g.fillStyle = '#e8dcc0'
+    g.fillRect(14, 14, w - 28, h - 28)
+    g.fillStyle = '#4f7f80'
+    g.fillRect(24, 24, w - 48, h - 48)
+    g.fillStyle = '#e8dcc0'
+    g.textAlign = 'center'
+    g.font = 'bold 64px Shrikhand'
+    g.fillText('OVNI', w / 2, 104)
+    g.font = '13px "IBM Plex Mono"'
+    g.fillText('SPACE · TRAVEL', w / 2, 132)
+    // soucoupe + faisceau
+    g.fillStyle = 'rgba(232,220,192,.25)'
+    g.beginPath()
+    g.moveTo(w / 2 - 24, 218)
+    g.lineTo(w / 2 + 24, 218)
+    g.lineTo(w / 2 + 90, 390)
+    g.lineTo(w / 2 - 90, 390)
+    g.fill()
+    g.fillStyle = '#e8dcc0'
+    g.beginPath()
+    g.ellipse(w / 2, 205, 96, 20, 0, 0, Math.PI * 2)
+    g.fill()
+    g.beginPath()
+    g.ellipse(w / 2, 190, 40, 30, 0, Math.PI, 0)
+    g.fill()
+    // ville
+    g.fillStyle = '#2d4a4b'
+    for (let x = 30; x < w - 30; x += 22) g.fillRect(x, 390 - rand() * 50, 18, 60)
+    g.fillStyle = '#e8dcc0'
+    g.font = 'bold 52px Shrikhand'
+    g.fillText('126', w / 2, h - 50)
+  })
+}
+
+export function posterMartians() {
+  return canvas(360, 520, (g, w, h) => {
+    const grd = g.createLinearGradient(0, 0, 0, h)
+    grd.addColorStop(0, '#f2a05a')
+    grd.addColorStop(1, '#b83a22')
+    g.fillStyle = grd
+    g.fillRect(0, 0, w, h)
+    g.fillStyle = '#5c1a10'
+    g.textAlign = 'center'
+    g.font = 'bold 46px Shrikhand'
+    g.fillText('MARTIENS', w / 2, 70)
+    // montagnes
+    g.beginPath()
+    g.moveTo(0, h - 120)
+    for (let x = 0; x <= w; x += 30) g.lineTo(x, h - 150 - rand() * 90)
+    g.lineTo(w, h)
+    g.lineTo(0, h)
+    g.fill()
+    g.fillStyle = '#ffe2b8'
+    g.beginPath()
+    g.ellipse(w / 2, 200, 110, 24, 0, 0, Math.PI * 2)
+    g.fill()
+    g.beginPath()
+    g.ellipse(w / 2, 184, 46, 34, 0, Math.PI, 0)
+    g.fill()
+    g.fillStyle = 'rgba(255,226,184,.3)'
+    g.beginPath()
+    g.moveTo(w / 2 - 30, 220)
+    g.lineTo(w / 2 + 30, 220)
+    g.lineTo(w / 2 + 110, h - 130)
+    g.lineTo(w / 2 - 110, h - 130)
+    g.fill()
+    g.fillStyle = '#ffe2b8'
+    g.font = 'bold 38px Shrikhand'
+    g.fillText('ATTAQUENT', w / 2, h - 34)
+  })
+}
+
+export function posterCodes() {
+  return canvas(380, 520, (g, w, h) => {
+    g.fillStyle = '#f08a1c'
+    g.fillRect(0, 0, w, h)
+    g.fillStyle = '#1a120c'
+    g.fillRect(16, 16, w - 32, h - 32)
+    g.fillStyle = '#f08a1c'
+    g.fillRect(28, 28, w - 56, h - 56)
+    // silhouette d'écran + clavier
+    g.fillStyle = '#1a120c'
+    g.fillRect(90, 80, 200, 130)
+    g.fillRect(170, 210, 40, 30)
+    g.fillRect(110, 240, 160, 14)
+    g.fillStyle = '#f08a1c'
+    g.font = '22px "IBM Plex Mono"'
+    g.fillText('> _', 110, 150)
+    g.fillStyle = '#1a120c'
+    g.textAlign = 'center'
+    g.font = 'bold 52px "IBM Plex Mono"'
+    g.fillText('I AM', w / 2, 320)
+    g.fillText('THE ONE', w / 2, 376)
+    g.fillText('WHO CODES', w / 2, 432)
+  })
+}
+
+export function posterDrums() {
+  return canvas(340, 470, (g, w, h) => {
+    g.fillStyle = '#1e3f8a'
+    g.fillRect(0, 0, w, h)
+    g.fillStyle = '#ffffff'
+    g.textAlign = 'center'
+    g.font = 'bold 40px "IBM Plex Mono"'
+    g.fillText('FILL', w / 2, 70)
+    g.font = '15px "IBM Plex Mono"'
+    g.fillText('LIVE · 2 BATTEURS · 0 PARTITION', w / 2, 98)
+    for (const [x, y, r] of [
+      [110, 260, 60],
+      [230, 260, 60],
+      [170, 340, 74],
+    ] as const) {
+      g.fillStyle = '#f1e8f7'
+      g.beginPath()
+      g.arc(x, y, r, 0, Math.PI * 2)
+      g.fill()
+      g.strokeStyle = '#e2763a'
+      g.lineWidth = 6
+      g.stroke()
+    }
+    g.fillStyle = '#e2763a'
+    g.font = 'italic 34px "Instrument Serif"'
+    g.fillText('un bijou de rythme', w / 2, h - 30)
+  })
+}
+
+export function posterJungle() {
+  return canvas(340, 470, (g, w, h) => {
+    g.fillStyle = '#17301f'
+    g.fillRect(0, 0, w, h)
+    for (let i = 0; i < 40; i++) {
+      g.fillStyle = `hsl(${120 + rand() * 40}, 45%, ${18 + rand() * 22}%)`
+      g.beginPath()
+      g.ellipse(rand() * w, rand() * h, 20 + rand() * 40, 8 + rand() * 12, rand() * Math.PI, 0, Math.PI * 2)
+      g.fill()
+    }
+    // yeux de félin
+    for (const x of [130, 210]) {
+      g.fillStyle = '#ffcf5a'
+      g.shadowColor = '#ffcf5a'
+      g.shadowBlur = 16
+      g.beginPath()
+      g.ellipse(x, 210, 20, 13, 0, 0, Math.PI * 2)
+      g.fill()
+      g.shadowBlur = 0
+      g.fillStyle = '#120a04'
+      g.beginPath()
+      g.ellipse(x, 210, 4, 12, 0, 0, Math.PI * 2)
+      g.fill()
+    }
+  })
+}
+
+export function posterConcert() {
+  return canvas(340, 470, (g, w, h) => {
+    g.fillStyle = '#18121f'
+    g.fillRect(0, 0, w, h)
+    const grd = g.createRadialGradient(w / 2, 240, 10, w / 2, 240, 180)
+    grd.addColorStop(0, '#ff3d8b')
+    grd.addColorStop(1, 'rgba(255,61,139,0)')
+    g.fillStyle = grd
+    g.fillRect(0, 0, w, h)
+    g.fillStyle = '#fff'
+    g.textAlign = 'center'
+    g.font = 'bold 60px "IBM Plex Mono"'
+    g.fillText('LIVE', w / 2, 90)
+    g.font = 'italic 30px "Instrument Serif"'
+    g.fillText('ce soir, toute la ville', w / 2, 400)
+    g.font = '14px "IBM Plex Mono"'
+    g.fillText('OLYMPIA · 21H', w / 2, 430)
+  })
+}
+
+export function tapestryTexture() {
+  return canvas(512, 600, (g, w, h) => {
+    g.fillStyle = '#16131c'
+    g.fillRect(0, 0, w, h)
+    g.strokeStyle = '#e9e4f2'
+    g.fillStyle = '#e9e4f2'
+    g.lineWidth = 3
+    g.setLineDash([12, 8])
+    g.strokeRect(14, 14, w - 28, h - 28)
+    g.setLineDash([])
+    const cx = w / 2
+    const cy = h / 2
+    g.lineWidth = 1.5
+    for (const r of [80, 150, 205, 230]) {
+      g.beginPath()
+      g.arc(cx, cy, r, 0, Math.PI * 2)
+      g.stroke()
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2
+      g.beginPath()
+      g.moveTo(cx + Math.cos(a) * 150, cy + Math.sin(a) * 150)
+      g.lineTo(cx + Math.cos(a) * 230, cy + Math.sin(a) * 230)
+      g.stroke()
+      // phases de lune
+      const mx = cx + Math.cos(a + 0.26) * 128
+      const my = cy + Math.sin(a + 0.26) * 128
+      g.beginPath()
+      g.arc(mx, my, 9, 0, Math.PI * 2)
+      g.fill()
+      g.fillStyle = '#16131c'
+      g.beginPath()
+      g.arc(mx + 9 * Math.cos(a), my, 9, 0, Math.PI * 2)
+      g.fill()
+      g.fillStyle = '#e9e4f2'
+      // constellation
+      const sx = cx + Math.cos(a + 0.26) * 190
+      const sy = cy + Math.sin(a + 0.26) * 190
+      g.beginPath()
+      for (let k = 0; k < 4; k++) {
+        const px = sx + (rand() - 0.5) * 34
+        const py = sy + (rand() - 0.5) * 34
+        g.lineTo(px, py)
+        g.fillRect(px - 2, py - 2, 4, 4)
+      }
+      g.stroke()
+    }
+    // soleil au centre
+    g.beginPath()
+    g.arc(cx, cy, 34, 0, Math.PI * 2)
+    g.fill()
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2
+      g.beginPath()
+      g.moveTo(cx + Math.cos(a) * 40, cy + Math.sin(a) * 40)
+      g.lineTo(cx + Math.cos(a) * 66, cy + Math.sin(a) * 66)
+      g.stroke()
+    }
+  })
+}
+
+export function pegboardTexture() {
+  return canvas(512, 384, (g, w, h) => {
+    g.fillStyle = '#f4eef7'
+    g.fillRect(0, 0, w, h)
+    g.fillStyle = '#b7a9c2'
+    for (let y = 16; y < h; y += 26)
+      for (let x = (y / 26) % 2 ? 26 : 13; x < w; x += 26) {
+        g.beginPath()
+        g.roundRect(x - 3, y - 7, 6, 14, 3)
+        g.fill()
+      }
+  })
+}
+
+export function whiteboardTexture() {
+  return canvas(640, 400, (g, w, h) => {
+    g.fillStyle = '#c7a37a'
+    g.fillRect(0, 0, w, h)
+    g.fillStyle = '#f7f4f8'
+    g.fillRect(14, 14, w - 28, h - 28)
+    g.fillStyle = 'rgba(200,190,210,.35)'
+    g.fillRect(90, 120, 300, 60)
+    g.fillStyle = '#1f3d8a'
+    g.font = '58px Caveat'
+    g.fillText('un projet ?', 60, 110)
+    g.fillStyle = '#c23a2a'
+    g.font = '50px Caveat'
+    g.fillText('écris-moi →', 120, 196)
+    g.fillStyle = '#1b1b1b'
+    g.font = '34px Caveat'
+    g.fillText('todo : finir le jeu Game Boy', 60, 280)
+    g.fillText('todo : dormir (?)', 60, 324)
+    g.strokeStyle = '#c23a2a'
+    g.lineWidth = 3
+    // petit cœur
+    g.beginPath()
+    g.moveTo(520, 300)
+    g.bezierCurveTo(480, 270, 500, 230, 520, 256)
+    g.bezierCurveTo(540, 230, 560, 270, 520, 300)
+    g.stroke()
+  })
+}
+
+export function crossingSignTexture() {
+  return canvas(256, 256, (g, w, h) => {
+    g.fillStyle = '#f4f4f4'
+    g.fillRect(0, 0, w, h)
+    g.fillStyle = '#2156b8'
+    g.beginPath()
+    g.roundRect(12, 12, w - 24, h - 24, 18)
+    g.fill()
+    g.fillStyle = '#fff'
+    g.beginPath()
+    g.moveTo(w / 2, 40)
+    g.lineTo(w - 40, h - 46)
+    g.lineTo(40, h - 46)
+    g.fill()
+    g.fillStyle = '#111'
+    for (let i = 0; i < 5; i++) g.fillRect(70 + i * 24, h - 82, 14, 30)
+    g.beginPath()
+    g.arc(w / 2 + 6, 104, 10, 0, Math.PI * 2)
+    g.fill()
+    g.fillRect(w / 2 - 2, 114, 12, 40)
+  })
+}
+
+export function photoTexture(hue: number) {
+  return canvas(128, 96, (g, w, h) => {
+    g.fillStyle = '#f7f2f8'
+    g.fillRect(0, 0, w, h)
+    const grd = g.createLinearGradient(0, 0, w, h)
+    grd.addColorStop(0, `hsl(${hue},60%,55%)`)
+    grd.addColorStop(1, `hsl(${hue + 50},55%,30%)`)
+    g.fillStyle = grd
+    g.fillRect(6, 6, w - 12, h - 20)
+    g.fillStyle = 'rgba(255,255,255,.5)'
+    g.beginPath()
+    g.arc(w * 0.3 + rand() * 40, 30 + rand() * 20, 10, 0, Math.PI * 2)
+    g.fill()
+  })
+}
+
+export function bookSpineColors() {
+  return ['#2a3f6b', '#e9e4dc', '#c23a2a', '#1f1f24', '#e3b13c', '#3a6b4c', '#f1e8f7', '#6b3a7a', '#2c2c38', '#d4cfc6']
+}
+
+// ---------- Écrans (redessinés en direct) ----------
+export class Screen {
+  canvas = document.createElement('canvas')
+  g: Ctx
+  texture: THREE.CanvasTexture
+  constructor(w = 512, h = 320) {
+    this.canvas.width = w
+    this.canvas.height = h
+    this.g = this.canvas.getContext('2d')!
+    this.texture = new THREE.CanvasTexture(this.canvas)
+    this.texture.colorSpace = THREE.SRGBColorSpace
+  }
+  commit() {
+    this.texture.needsUpdate = true
+  }
+}
+
+const CODE_LINES = [
+  [['const ', '#c792ea'], ['room', '#f1e8f7'], [' = ', '#89ddff'], ['new ', '#c792ea'], ['Room', '#ffcb6b'], ['(126)', '#f1e8f7']],
+  [['room', '#f1e8f7'], ['.light', '#82aaff'], ['(', '#89ddff'], ["'violet'", '#c3e88d'], [')', '#89ddff']],
+  [['room', '#f1e8f7'], ['.neon', '#82aaff'], ['(', '#89ddff'], ["'#ff4a2e'", '#c3e88d'], [')', '#89ddff']],
+  [['', '']],
+  [['// ', '#6b5a78'], ['il est tard, le build est vert', '#6b5a78']],
+  [['for ', '#c792ea'], ['(', '#89ddff'], ['const ', '#c792ea'], ['vinyl ', '#f1e8f7'], ['of ', '#c792ea'], ['wall', '#f1e8f7'], [') {', '#89ddff']],
+  [['  vinyl', '#f1e8f7'], ['.onClick', '#82aaff'], ['(', '#89ddff'], ['play', '#ffcb6b'], [')', '#89ddff']],
+  [['}', '#89ddff']],
+  [['', '']],
+  [['drums', '#f1e8f7'], ['.bind', '#82aaff'], ['(', '#89ddff'], ["'Space'", '#c3e88d'], [', ', '#89ddff'], ['kick', '#ffcb6b'], [')', '#89ddff']],
+  [['await ', '#c792ea'], ['coffee', '#f1e8f7'], ['.refill', '#82aaff'], ['()', '#89ddff']],
+  [['export default ', '#c792ea'], ['room', '#f1e8f7']],
+] as const
+
+export function drawCodeScreen(s: Screen, t: number) {
+  const g = s.g
+  const { width: w, height: h } = s.canvas
+  g.fillStyle = '#16121d'
+  g.fillRect(0, 0, w, h)
+  g.fillStyle = '#211a2b'
+  g.fillRect(0, 0, w, 24)
+  g.fillStyle = '#ff5f57'
+  g.beginPath()
+  g.arc(14, 12, 5, 0, 7)
+  g.fill()
+  g.fillStyle = '#febc2e'
+  g.beginPath()
+  g.arc(30, 12, 5, 0, 7)
+  g.fill()
+  g.fillStyle = '#28c840'
+  g.beginPath()
+  g.arc(46, 12, 5, 0, 7)
+  g.fill()
+  g.fillStyle = '#9d8fae'
+  g.font = '12px "IBM Plex Mono"'
+  g.fillText('room.ts — le-126', 70, 16)
+  g.font = '15px "IBM Plex Mono"'
+  const visible = Math.min(CODE_LINES.length, Math.floor(t * 1.2) % (CODE_LINES.length + 6))
+  let y = 50
+  for (let i = 0; i < visible; i++) {
+    g.fillStyle = '#4b3f5a'
+    g.fillText(String(i + 1).padStart(2, ' '), 10, y)
+    let x = 44
+    for (const [txt, col] of CODE_LINES[i]) {
+      g.fillStyle = col || '#fff'
+      g.fillText(txt, x, y)
+      x += g.measureText(txt).width
+    }
+    y += 22
+  }
+  if (Math.floor(t * 1.9) % 2 === 0) {
+    g.fillStyle = '#3ee6e0'
+    g.fillRect(44, y - 15, 9, 18)
+  }
+  s.commit()
+}
+
+export function drawDawScreen(s: Screen, t: number, playing: boolean, beat: number) {
+  const g = s.g
+  const { width: w, height: h } = s.canvas
+  g.fillStyle = '#1a1424'
+  g.fillRect(0, 0, w, h)
+  const tracks = [
+    ['DRUMS', '#ff4a2e'],
+    ['BASS', '#ffae42'],
+    ['PAD', '#7b3fbf'],
+    ['ARP', '#3ee6e0'],
+    ['GTR', '#e07a35'],
+  ]
+  const th = (h - 40) / tracks.length
+  g.font = '11px "IBM Plex Mono"'
+  tracks.forEach(([name, col], i) => {
+    const y = 30 + i * th
+    g.fillStyle = '#241a2e'
+    g.fillRect(0, y, 64, th - 4)
+    g.fillStyle = '#c9a3e6'
+    g.fillText(name, 8, y + th / 2 + 4)
+    for (let k = 0; k < 8; k++) {
+      if ((i * 3 + k) % 5 === 4) continue
+      g.fillStyle = col
+      g.globalAlpha = 0.75
+      g.fillRect(70 + k * 55, y + 4, 50, th - 12)
+      g.globalAlpha = 1
+    }
+  })
+  g.fillStyle = '#c9a3e6'
+  g.fillText(playing ? `▶ 90 BPM · mesure ${Math.floor(beat / 4) + 1}` : '■ 90 BPM · en pause', 8, 18)
+  const px = 70 + (((playing ? beat / 4 : t * 0.08) % 8) / 8) * (w - 74)
+  g.fillStyle = '#ffffff'
+  g.fillRect(px, 24, 2, h - 28)
+  s.commit()
+}
+
+export function drawProjectScreen(s: Screen, p: Project, cover: THREE.Texture, t: number) {
+  const g = s.g
+  const { width: w, height: h } = s.canvas
+  g.fillStyle = p.colors.bg
+  g.fillRect(0, 0, w, h)
+  const img = cover.image as HTMLCanvasElement
+  g.drawImage(img, 20, 20, h - 40, h - 40)
+  g.fillStyle = p.colors.ink
+  g.font = 'italic 30px "Instrument Serif"'
+  wrap(g, p.title, h, 70, w - h - 16, 32)
+  g.font = '12px "IBM Plex Mono"'
+  g.fillStyle = p.colors.accent
+  g.fillText(`${p.side} · ${p.year}`, h, 40)
+  g.fillStyle = p.colors.ink
+  wrap(g, p.concept.toUpperCase(), h, 170, w - h - 16, 18)
+  // barre de lecture
+  g.fillStyle = 'rgba(128,128,128,.35)'
+  g.fillRect(h, h - 44, w - h - 20, 4)
+  g.fillStyle = p.colors.accent
+  g.fillRect(h, h - 44, ((t * 0.08) % 1) * (w - h - 20), 4)
+  s.commit()
+}

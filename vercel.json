@@ -1,0 +1,3 @@
+{
+  "rewrites": [{ "source": "/piste/:slug", "destination": "/index.html" }]
+}

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Le 126 · Studio de dev créatif, codé la nuit</title>
+    <meta name="description" content="Le 126 : des sites qu'on manipule comme des objets. Un livre qu'on ouvre, un globe qu'on fait tourner, un disquaire qu'on feuillette. Codés la nuit, livrés le matin." />
+    <meta property="og:title" content="Le 126" />
+    <meta property="og:description" content="Des sites qu'on manipule comme des objets. Codés la nuit, livrés le matin." />
+    <meta name="theme-color" content="#17111f" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2317111f'/%3E%3Ctext x='32' y='42' font-family='monospace' font-size='26' font-weight='700' text-anchor='middle' fill='%23ff4a2e'%3E126%3C/text%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Shrikhand&family=Tilt+Neon&display=swap" rel="stylesheet" />
+  </head>
+  <body class="intro">
+    <canvas id="scene" aria-hidden="true"></canvas>
+
+    <!-- Intro : le terminal -->
+    <div id="intro" aria-hidden="true">
+      <p class="intro-line"><span id="intro-text"></span><span class="caret"></span></p>
+      <button id="intro-skip" class="ghost-btn" type="button">passer ↵</button>
+    </div>
+
+    <!-- HUD -->
+    <header id="hud">
+      <a class="logo" href="#" aria-label="Le 126, accueil">126</a>
+      <nav class="hud-actions">
+        <button id="btn-sound" class="hud-btn" type="button" aria-pressed="false">
+          <span class="dot"></span><span class="label">Monter le son</span>
+        </button>
+        <button id="btn-light" class="hud-btn" type="button" aria-pressed="false">
+          <span class="label">Allumer la lumière</span>
+        </button>
+      </nav>
+    </header>
+
+    <p id="hint" aria-hidden="true">glisse pour tourner la pièce · clique un vinyle</p>
+    <div id="tooltip" role="status" aria-live="polite"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+
+    <!-- Fiche projet -->
+    <aside id="panel" aria-hidden="true" aria-labelledby="panel-title">
+      <button id="panel-close" class="ghost-btn" type="button" aria-label="Remettre le disque dans sa pochette">← remettre le disque</button>
+      <pre id="panel-term" class="term"></pre>
+      <h2 id="panel-title"></h2>
+      <p id="panel-pitch"></p>
+      <ul id="panel-highlights"></ul>
+      <a id="panel-link" class="cta" href="#" target="_blank" rel="noopener">Ouvrir le site ↗</a>
+    </aside>
+
+    <!-- Contact (le tableau blanc) -->
+    <aside id="contact" aria-hidden="true">
+      <button id="contact-close" class="ghost-btn" type="button">← retour dans la pièce</button>
+      <p class="hand">Un projet qui mérite un concept ?</p>
+      <p>Écris-moi. Je réponds souvent vers 1h du matin ♡</p>
+      <a id="contact-mail" class="cta" href="#">écrire un mail</a>
+      <a id="contact-gh" class="ghost-link" href="#" target="_blank" rel="noopener">github ↗</a>
+    </aside>
+
+    <!-- La tracklist : la version sans 3D, toujours disponible -->
+    <main id="tracklist">
+      <div class="tracklist-inner">
+        <p class="tracklist-kicker">LE 126 — TRACKLIST <span>2025–2026</span></p>
+        <h1>Des sites qu’on manipule <em>comme des objets.</em></h1>
+        <p class="tracklist-intro">
+          Je fais des sites qui ont un concept : un livre qu’on ouvre, un globe qu’on fait tourner, un disquaire qu’on feuillette.
+          Je les code de bout en bout, et je laisse à chaque client un studio pour qu’il se débrouille sans moi.
+          Le reste du temps, je fais du jeu vidéo et je tape sur des fûts. Codé la nuit, au 126.
+        </p>
+        <!--TRACKLIST-->
+      </div>
+    </main>
+
+    <noscript><style>#scene,#hud,#intro,#hint{display:none}#tracklist{opacity:1;pointer-events:auto}</style></noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

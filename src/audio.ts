@@ -1,0 +1,330 @@
+// Le son du 126 : tout est synthétisé en Web Audio (aucun fichier à charger).
+// Une boucle synthwave à 90 BPM avec une vraie partie de batterie, les instruments
+// jouables de la pièce, les jingles des projets et quelques bruitages.
+
+const BPM = 90
+const STEP = 60 / BPM / 4 // double-croche
+const A = 220
+const hz = (semi: number) => A * Math.pow(2, semi / 12)
+
+// La mineur : Am – F – C – G (en demi-tons depuis La)
+const CHORDS = [
+  [0, 3, 7],
+  [-4, 0, 3],
+  [3, 7, 10],
+  [-2, 2, 5],
+]
+const BASS = [0, -4, 3, -2]
+const SCALE = [0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17, 19] // pour jouer « juste » quoi qu'on touche
+
+export type DrumHit = 'kick' | 'snare' | 'hihat' | 'tom1' | 'tom2' | 'floortom' | 'crash' | 'ride'
+
+export class Audio {
+  ctx: AudioContext | null = null
+  master!: GainNode
+  music!: GainNode
+  fx!: GainNode
+  reverb!: ConvolverNode
+  noise!: AudioBuffer
+  playing = false
+  step = 0
+  nextTime = 0
+  timer: number | null = null
+  onStep: ((step: number) => void) | null = null
+  musicStart = 0
+
+  /** À appeler dans un geste de l'utilisateur (politique d'autoplay). */
+  ensure() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume()
+      return this.ctx
+    }
+    const ctx = new AudioContext()
+    this.ctx = ctx
+    this.master = ctx.createGain()
+    this.master.gain.value = 0.8
+    const comp = ctx.createDynamicsCompressor()
+    comp.threshold.value = -14
+    comp.ratio.value = 4
+    this.master.connect(comp).connect(ctx.destination)
+    this.music = ctx.createGain()
+    this.music.gain.value = 0
+    this.music.connect(this.master)
+    this.fx = ctx.createGain()
+    this.fx.gain.value = 0.9
+    this.fx.connect(this.master)
+    // réverbe de petite pièce
+    this.reverb = ctx.createConvolver()
+    const len = ctx.sampleRate * 2.2
+    const ir = ctx.createBuffer(2, len, ctx.sampleRate)
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c)
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3)
+    }
+    this.reverb.buffer = ir
+    const wet = ctx.createGain()
+    wet.gain.value = 0.28
+    this.reverb.connect(wet).connect(this.master)
+    // bruit blanc partagé
+    this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+    const nd = this.noise.getChannelData(0)
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1
+    return ctx
+  }
+
+  // ---------- Musique ----------
+  startMusic() {
+    const ctx = this.ensure()
+    if (this.playing) return
+    this.playing = true
+    this.step = 0
+    this.nextTime = ctx.currentTime + 0.08
+    this.musicStart = this.nextTime
+    this.music.gain.cancelScheduledValues(ctx.currentTime)
+    this.music.gain.setTargetAtTime(0.75, ctx.currentTime, 0.6)
+    const tick = () => {
+      while (this.nextTime < ctx.currentTime + 0.15) {
+        this.scheduleStep(this.step, this.nextTime)
+        const s = this.step
+        const delay = Math.max(0, (this.nextTime - ctx.currentTime) * 1000)
+        setTimeout(() => this.onStep?.(s), delay)
+        this.nextTime += STEP
+        this.step++
+      }
+      this.timer = window.setTimeout(tick, 25)
+    }
+    tick()
+  }
+
+  stopMusic() {
+    if (!this.ctx || !this.playing) return
+    this.playing = false
+    this.music.gain.setTargetAtTime(0, this.ctx.currentTime, 0.25)
+    if (this.timer) clearTimeout(this.timer)
+  }
+
+  /** Position dans la mesure en temps (noires), pour caler les animations. */
+  beat() {
+    if (!this.ctx || !this.playing) return 0
+    return (this.ctx.currentTime - this.musicStart) / (STEP * 4)
+  }
+
+  private scheduleStep(step: number, t: number) {
+    const s16 = step % 16
+    const bar = Math.floor(step / 16) % 4
+    const phrase = Math.floor(step / 64) % 2
+    const chord = CHORDS[bar]
+    // batterie : kick 1 et 3 (+ une croche fantôme), caisse claire 2 et 4, charleston en croches
+    if (s16 === 0 || s16 === 8 || (s16 === 10 && bar % 2 === 1)) this.drum('kick', t, this.music, 0.9)
+    if (s16 === 4 || s16 === 12) this.drum('snare', t, this.music, 0.7)
+    if (s16 === 14 && bar === 3) this.drum('snare', t, this.music, 0.25) // ghost note
+    if (s16 % 2 === 0) this.drum('hihat', t, this.music, s16 % 4 === 0 ? 0.35 : 0.22)
+    if (step % 64 === 0 && step > 0) this.drum('crash', t, this.music, 0.45)
+    if (bar === 3 && s16 >= 12 && phrase === 1) this.drum(s16 < 14 ? 'tom1' : 'floortom', t, this.music, 0.6)
+    // basse en croches
+    if (s16 % 2 === 0) this.synth(hz(BASS[bar] - 24), t, STEP * 1.8, 'sawtooth', 0.22, 600, this.music)
+    // nappe à chaque mesure
+    if (s16 === 0) for (const n of chord) this.pad(hz(n), t, STEP * 16)
+    // arpège en seconde moitié de phrase
+    if (phrase === 1 && s16 % 2 === 0) {
+      const n = chord[(s16 / 2) % 3] + 12 + (s16 >= 8 ? 12 : 0)
+      this.synth(hz(n), t, STEP * 1.5, 'square', 0.05, 2400, this.music, true)
+    }
+  }
+
+  // ---------- Instruments ----------
+  drum(kind: DrumHit, t?: number, out?: AudioNode, vel = 1) {
+    const ctx = this.ensure()
+    const when = t ?? ctx.currentTime
+    const dest = out ?? this.fx
+    const g = ctx.createGain()
+    g.connect(dest)
+    const noise = (dur: number, type: BiquadFilterType, freq: number, q = 1) => {
+      const src = ctx.createBufferSource()
+      src.buffer = this.noise
+      const f = ctx.createBiquadFilter()
+      f.type = type
+      f.frequency.value = freq
+      f.Q.value = q
+      src.connect(f).connect(g)
+      src.start(when)
+      src.stop(when + dur)
+    }
+    const tone = (f0: number, f1: number, dur: number, type: OscillatorType = 'sine', level = 1) => {
+      const o = ctx.createOscillator()
+      o.type = type
+      const og = ctx.createGain()
+      o.frequency.setValueAtTime(f0, when)
+      o.frequency.exponentialRampToValueAtTime(f1, when + dur)
+      og.gain.setValueAtTime(level, when)
+      og.gain.exponentialRampToValueAtTime(0.001, when + dur)
+      o.connect(og).connect(g)
+      o.start(when)
+      o.stop(when + dur + 0.02)
+    }
+    switch (kind) {
+      case 'kick':
+        g.gain.value = 1.1 * vel
+        tone(150, 42, 0.42)
+        break
+      case 'snare':
+        g.gain.setValueAtTime(0.7 * vel, when)
+        g.gain.exponentialRampToValueAtTime(0.001, when + 0.22)
+        tone(220, 160, 0.1, 'triangle', 0.6)
+        noise(0.22, 'bandpass', 2200, 0.7)
+        g.connect(this.reverb)
+        break
+      case 'hihat':
+        g.gain.setValueAtTime(0.5 * vel, when)
+        g.gain.exponentialRampToValueAtTime(0.001, when + 0.06)
+        noise(0.07, 'highpass', 8000)
+        break
+      case 'tom1':
+      case 'tom2':
+      case 'floortom': {
+        const f = kind === 'tom1' ? 200 : kind === 'tom2' ? 160 : 110
+        g.gain.value = 0.9 * vel
+        tone(f, f * 0.6, 0.35)
+        g.connect(this.reverb)
+        break
+      }
+      case 'crash':
+      case 'ride': {
+        const dur = kind === 'crash' ? 1.6 : 0.9
+        g.gain.setValueAtTime((kind === 'crash' ? 0.45 : 0.3) * vel, when)
+        g.gain.exponentialRampToValueAtTime(0.001, when + dur)
+        noise(dur, 'highpass', kind === 'crash' ? 5000 : 7000)
+        if (kind === 'ride') tone(520, 510, 0.6, 'triangle', 0.15)
+        g.connect(this.reverb)
+        break
+      }
+    }
+  }
+
+  synth(f: number, t: number, dur: number, type: OscillatorType, level: number, cutoff: number, out: AudioNode, wet = false) {
+    const ctx = this.ensure()
+    const o = ctx.createOscillator()
+    o.type = type
+    o.frequency.value = f
+    const filt = ctx.createBiquadFilter()
+    filt.type = 'lowpass'
+    filt.frequency.setValueAtTime(cutoff, t)
+    filt.frequency.exponentialRampToValueAtTime(Math.max(120, cutoff * 0.3), t + dur)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(level, t + 0.01)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    o.connect(filt).connect(g).connect(out)
+    if (wet) g.connect(this.reverb)
+    o.start(t)
+    o.stop(t + dur + 0.05)
+  }
+
+  private pad(f: number, t: number, dur: number) {
+    const ctx = this.ctx!
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.linearRampToValueAtTime(0.05, t + 0.8)
+    g.gain.linearRampToValueAtTime(0.0001, t + dur)
+    const filt = ctx.createBiquadFilter()
+    filt.type = 'lowpass'
+    filt.frequency.value = 1400
+    g.connect(filt).connect(this.music)
+    filt.connect(this.reverb)
+    for (const det of [-9, 9]) {
+      const o = ctx.createOscillator()
+      o.type = 'sawtooth'
+      o.frequency.value = f
+      o.detune.value = det
+      o.connect(g)
+      o.start(t)
+      o.stop(t + dur + 0.1)
+    }
+  }
+
+  /** Note de guitare ou de basse : corde pincée (Karplus-Strong simplifié). */
+  pluck(semi: number, bass = false) {
+    const ctx = this.ensure()
+    const t = ctx.currentTime
+    const f = hz(semi + (bass ? -24 : -12))
+    const src = ctx.createBufferSource()
+    src.buffer = this.noise
+    const burst = ctx.createGain()
+    burst.gain.setValueAtTime(1, t)
+    burst.gain.setValueAtTime(0, t + 1 / f)
+    const delay = ctx.createDelay()
+    delay.delayTime.value = 1 / f
+    const fb = ctx.createGain()
+    fb.gain.value = bass ? 0.985 : 0.975
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = bass ? 1200 : 3200
+    const out = ctx.createGain()
+    out.gain.setValueAtTime(bass ? 0.9 : 0.6, t)
+    out.gain.exponentialRampToValueAtTime(0.001, t + (bass ? 2.2 : 1.6))
+    src.connect(burst).connect(delay)
+    delay.connect(lp).connect(fb).connect(delay)
+    lp.connect(out).connect(this.fx)
+    if (!bass) out.connect(this.reverb)
+    src.start(t)
+    src.stop(t + 0.05)
+    setTimeout(() => out.disconnect(), 2500)
+  }
+
+  riff(bass: boolean) {
+    const notes = bass ? [0, 0, 12, 10, 7] : [12, 15, 17, 19, 22, 19]
+    notes.forEach((n, i) => setTimeout(() => this.pluck(n, bass), i * (bass ? 170 : 120)))
+  }
+
+  /** Une note du clavier MIDI, toujours dans la gamme. */
+  key(index: number) {
+    const ctx = this.ensure()
+    const n = SCALE[((index % SCALE.length) + SCALE.length) % SCALE.length]
+    this.synth(hz(n + 12), ctx.currentTime, 0.6, 'triangle', 0.18, 3000, this.fx, true)
+    this.synth(hz(n + 24), ctx.currentTime, 0.4, 'sine', 0.06, 4000, this.fx, true)
+  }
+
+  jingle(wave: OscillatorType, notes: number[]) {
+    const ctx = this.ensure()
+    const t0 = ctx.currentTime + 0.05
+    notes.forEach((n, i) => this.synth(hz(n + 12), t0 + i * 0.13, 0.5, wave, 0.12, 3500, this.fx, true))
+  }
+
+  // ---------- Bruitages ----------
+  needle() {
+    const ctx = this.ensure()
+    const t = ctx.currentTime
+    const src = ctx.createBufferSource()
+    src.buffer = this.noise
+    const f = ctx.createBiquadFilter()
+    f.type = 'bandpass'
+    f.frequency.value = 1800
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.25, t)
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.12)
+    src.connect(f).connect(g).connect(this.fx)
+    src.start(t)
+    src.stop(t + 0.15)
+  }
+
+  click() {
+    const ctx = this.ensure()
+    this.synth(1800, ctx.currentTime, 0.03, 'square', 0.05, 4000, this.fx)
+  }
+
+  zap() {
+    const ctx = this.ensure()
+    const t = ctx.currentTime
+    const o = ctx.createOscillator()
+    o.type = 'sine'
+    o.frequency.setValueAtTime(300, t)
+    o.frequency.exponentialRampToValueAtTime(1800, t + 0.6)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.12, t)
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.7)
+    o.connect(g).connect(this.fx)
+    g.connect(this.reverb)
+    o.start(t)
+    o.stop(t + 0.75)
+  }
+}
