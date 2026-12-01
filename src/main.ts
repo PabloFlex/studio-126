@@ -153,7 +153,7 @@ async function boot() {
   wire(s, room)
   s.start()
   // accès de debug pour les tests navigateur (?debug)
-  if (location.search.includes('debug')) Object.assign(window, { __126: { store, stage: s, room, THREE } })
+  if (location.search.includes('debug')) Object.assign(window, { __126: { store, stage: s, room, THREE, Audio } })
 
   if (reducedMotion) {
     body.classList.remove('intro')

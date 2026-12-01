@@ -20,7 +20,7 @@ const SCALE = [0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17, 19] // pour jouer « juste 
 export type DrumHit = 'kick' | 'snare' | 'hihat' | 'tom1' | 'tom2' | 'floortom' | 'crash' | 'ride'
 
 export class Audio {
-  ctx: AudioContext | null = null
+  ctx: BaseAudioContext | null = null
   master!: GainNode
   music!: GainNode
   fx!: GainNode
@@ -34,12 +34,16 @@ export class Audio {
   musicStart = 0
 
   /** À appeler dans un geste de l'utilisateur (politique d'autoplay). */
-  ensure() {
+  ensure(): BaseAudioContext {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume()
+      if (this.ctx instanceof AudioContext && this.ctx.state === 'suspended') this.ctx.resume()
       return this.ctx
     }
-    const ctx = new AudioContext()
+    return this.init(new AudioContext())
+  }
+
+  /** Construit la chaîne de sortie sur un contexte donné (un OfflineAudioContext dans les tests). */
+  init(ctx: BaseAudioContext) {
     this.ctx = ctx
     this.master = ctx.createGain()
     this.master.gain.value = 0.8
@@ -242,33 +246,53 @@ export class Audio {
     }
   }
 
-  /** Note de guitare ou de basse : corde pincée (Karplus-Strong simplifié). */
+  /**
+   * Note de guitare ou de basse : corde pincée (Karplus-Strong simplifié).
+   * La boucle retard → filtre → retour doit perdre un peu d'énergie à chaque passage :
+   * le filtre est sans résonance (Butterworth, Q = -3 dB) et le retour reste sous 1,
+   * sinon la corde s'amplifie au lieu de s'éteindre et sature.
+   */
   pluck(semi: number, bass = false) {
     const ctx = this.ensure()
     const t = ctx.currentTime
     const f = hz(semi + (bass ? -24 : -12))
+    const period = 1 / f
+    // l'attaque : un bref souffle de bruit, adouci
     const src = ctx.createBufferSource()
     src.buffer = this.noise
+    const soften = ctx.createBiquadFilter()
+    soften.type = 'lowpass'
+    soften.frequency.value = bass ? 900 : 2500
+    soften.Q.value = -3
     const burst = ctx.createGain()
-    burst.gain.setValueAtTime(1, t)
-    burst.gain.setValueAtTime(0, t + 1 / f)
-    const delay = ctx.createDelay()
-    delay.delayTime.value = 1 / f
-    const fb = ctx.createGain()
-    fb.gain.value = bass ? 0.985 : 0.975
-    const lp = ctx.createBiquadFilter()
-    lp.type = 'lowpass'
-    lp.frequency.value = bass ? 1200 : 3200
+    burst.gain.setValueAtTime(0.5, t)
+    burst.gain.setValueAtTime(0, t + period)
+    // la corde
+    const delay = ctx.createDelay(1)
+    delay.delayTime.value = period
+    const damp = ctx.createBiquadFilter()
+    damp.type = 'lowpass'
+    damp.frequency.value = bass ? 1400 : 3200
+    damp.Q.value = -3.01 // pas de bosse de résonance : gain ≤ 1 à toutes les fréquences
+    const feedback = ctx.createGain()
+    feedback.gain.value = bass ? 0.975 : 0.965
+    // sortie, à un niveau raisonnable
     const out = ctx.createGain()
-    out.gain.setValueAtTime(bass ? 0.9 : 0.6, t)
-    out.gain.exponentialRampToValueAtTime(0.001, t + (bass ? 2.2 : 1.6))
-    src.connect(burst).connect(delay)
-    delay.connect(lp).connect(fb).connect(delay)
-    lp.connect(out).connect(this.fx)
+    out.gain.setValueAtTime(bass ? 0.28 : 0.18, t)
+    out.gain.exponentialRampToValueAtTime(0.0005, t + (bass ? 1.8 : 1.3))
+    src.connect(soften).connect(burst).connect(delay)
+    delay.connect(damp).connect(feedback).connect(delay)
+    damp.connect(out).connect(this.fx)
     if (!bass) out.connect(this.reverb)
     src.start(t)
-    src.stop(t + 0.05)
-    setTimeout(() => out.disconnect(), 2500)
+    src.stop(t + period + 0.01)
+    // on coupe la boucle une fois la note éteinte
+    setTimeout(() => {
+      out.disconnect()
+      feedback.disconnect()
+      delay.disconnect()
+      damp.disconnect()
+    }, (bass ? 1.9 : 1.4) * 1000)
   }
 
   riff(bass: boolean) {

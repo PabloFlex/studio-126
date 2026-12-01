@@ -80,8 +80,8 @@ export function buildRoom(): Room {
   floor.position.y = -0.15
   floor.castShadow = false
   root.add(floor)
-  const rug = box(3.4, 0.03, 3.6, mat('#2c2433', { rough: 1 }), 0.01)
-  root.add(at(rug, 2.9, 0.015, 0.6))
+  const rug = box(3.6, 0.03, 3.4, mat('#2c2433', { rough: 1 }), 0.01)
+  root.add(at(rug, 1.0, 0.015, -3.1))
   // grand tapis rond, épais et doux, au centre de la pièce
   {
     const tex = T.rugTexture()
@@ -234,15 +234,15 @@ export function buildRoom(): Room {
     ;(N as THREE.Group).userData.gameboy = gameboy
   }
 
-  // guitares devant le mur N
+  // guitares sous la fenêtre (mur E), à côté de l'ampli
   const bass = makeGuitar('#d8b27a', '#3b2a1c', true)
-  bass.position.set(0.85, 0, 0.55)
-  bass.rotation.y = 0.15
-  N.add(bass)
+  bass.position.set(-0.45, 0, 0.6)
+  bass.rotation.y = 0.12
+  E.add(bass)
   const guitar = makeGuitar('#b1361e', '#f3eee6', false)
-  guitar.position.set(1.75, 0, 0.6)
+  guitar.position.set(0.5, 0, 0.62)
   guitar.rotation.y = -0.1
-  N.add(guitar)
+  E.add(guitar)
   bass.userData = { kind: 'bass' }
   guitar.userData = { kind: 'guitar' }
 
@@ -302,6 +302,9 @@ export function buildRoom(): Room {
 
     // poster des martiens
     hang(E, T.posterMartians(), 0.95, 1.35, 4.1, 3.4)
+
+    // le Gwenn-ha-Du, punaisé au-dessus de la platine
+    E.add(makeFlag(-3.0, 3.65))
 
     // ciel de nuit derrière la fenêtre
     const sky = T.canvas(512, 256, (g, w, h) => {
@@ -469,6 +472,13 @@ export function buildRoom(): Room {
       stick.position.set(2.25, 1.13, dz)
       kit.add(stick)
     }
+    // construite autour de (2.75, 0.6), puis tournée et posée devant le mur N
+    for (const c of kit.children) {
+      c.position.x -= 2.75
+      c.position.z -= 0.6
+    }
+    kit.position.set(1.0, 0, -3.1)
+    kit.rotation.y = Math.PI / 2
     root.add(kit)
   }
 
@@ -515,30 +525,23 @@ export function buildRoom(): Room {
     }
     mkMonitor(0.75, code, 0.12)
     mkMonitor(-0.75, daw, -0.12)
-    // webcam
-    const cam = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.018, 8, 20), ownMat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 1.2 }))
-    cam.position.set(0.0, 2.52, 0.33)
-    desk.add(cam)
-    // micro sur bras
-    const armMat = mat('#1a1620', { rough: 0.4 })
-    desk.add(at(cyl(0.04, 0.05, 0.12, armMat, 12), -1.45, 1.3, 0.45))
-    const a1 = cyl(0.018, 0.018, 0.9, armMat, 8)
-    a1.position.set(-1.35, 1.72, 0.25)
-    a1.rotation.set(0.45, 0, -0.25)
-    desk.add(a1)
-    const a2 = cyl(0.018, 0.018, 0.85, armMat, 8)
-    a2.position.set(-1.05, 2.0, -0.12)
-    a2.rotation.set(1.2, 0, -0.6)
-    desk.add(a2)
-    const mic = cyl(0.06, 0.05, 0.28, armMat, 16)
-    mic.position.set(-0.72, 1.78, -0.42)
-    mic.rotation.x = 0.4
-    desk.add(mic)
-    // casque
-    const hp = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 24, Math.PI), mat('#1d1a22'))
-    hp.position.set(1.25, 1.27, -0.1)
-    hp.rotation.x = -Math.PI / 2
-    desk.add(hp)
+    // micro sur bras articulé
+    desk.add(makeMicArm())
+    // casque posé sur le bureau
+    const headphones = makeHeadphones()
+    headphones.position.set(-1.22, 1.24, -0.42)
+    headphones.rotation.y = 0.5
+    desk.add(headphones)
+    // support avec les trois téléphones de test
+    const phones = makePhoneStand()
+    phones.position.set(-1.05, 1.24, 0.12)
+    phones.rotation.y = 0.15
+    desk.add(phones)
+    // le Mac sur son support
+    const mac = makeMacOnStand()
+    mac.position.set(1.22, 1.24, 0.05)
+    mac.rotation.y = -0.35
+    desk.add(mac)
     desk.add(at(blob(3.8, 1.8), 0, -0, 0))
     desk.position.set(-0.3, 0, 4.3)
     root.add(desk)
@@ -556,7 +559,15 @@ export function buildRoom(): Room {
     back.position.set(0, 1.4, -0.36)
     back.rotation.x = 0.12
     chair.add(back)
-    for (const x of [-0.42, 0.42]) chair.add(at(box(0.08, 0.06, 0.5, leather, 0.03), x, 1.12, 0.02))
+    // accoudoirs : bras en L sous l'assise, manchette rembourrée
+    const armMetal = mat('#1a1620', { rough: 0.35, metal: 0.5 })
+    for (const side of [-1, 1]) {
+      const x = side * 0.44
+      chair.add(rod(new THREE.Vector3(side * 0.26, 0.8, 0.12), new THREE.Vector3(x, 0.8, 0.12), 0.022, armMetal))
+      chair.add(rod(new THREE.Vector3(x, 0.79, 0.12), new THREE.Vector3(x, 1.08, 0.06), 0.024, armMetal))
+      chair.add(at(box(0.12, 0.035, 0.4, armMetal, 0.012), x, 1.1, 0.02))
+      chair.add(at(box(0.105, 0.045, 0.37, mat('#2e2638', { rough: 0.7 }), 0.022), x, 1.135, 0.02))
+    }
     chair.add(at(cyl(0.04, 0.04, 0.5, mat(C.metal, { metal: 0.6, rough: 0.3 }), 10), 0, 0.5, 0))
     for (let k = 0; k < 5; k++) {
       const leg = box(0.07, 0.05, 0.42, mat('#1a1620'), 0.02)
@@ -1185,4 +1196,241 @@ function fluffy(radius: number, amp: number, seed: number, isBlack?: (dir: THREE
   if (colors) geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   geo.computeVertexNormals()
   return geo
+}
+
+// ---------- Bureau dev : micro, casque, téléphones, Mac ----------
+
+/** Micro de podcast sur bras articulé : pince, deux segments à ressorts, suspension, câble. */
+function makeMicArm() {
+  const g = new THREE.Group()
+  const black = mat('#18151d', { rough: 0.35, metal: 0.4 })
+  const matte = mat('#232028', { rough: 0.7 })
+  const spring = mat('#8e8a96', { metal: 0.8, rough: 0.3 })
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
+
+  // pince à l'arrière du bureau
+  g.add(at(box(0.14, 0.04, 0.16, black, 0.01), -1.5, 1.26, 0.58))
+  g.add(at(box(0.14, 0.2, 0.03, black, 0.01), -1.5, 1.16, 0.67))
+  g.add(at(box(0.14, 0.04, 0.12, black, 0.01), -1.5, 1.06, 0.6))
+  g.add(rod(V(-1.5, 0.98, 0.6), V(-1.5, 1.06, 0.6), 0.012, spring))
+  g.add(at(cyl(0.035, 0.035, 0.012, black, 16), -1.5, 0.975, 0.6))
+  // pivot
+  g.add(at(cyl(0.035, 0.04, 0.2, black, 16), -1.5, 1.38, 0.58))
+
+  const p0 = V(-1.5, 1.48, 0.58)
+  const p1 = V(-1.28, 2.28, 0.22)
+  const p2 = V(-0.8, 1.98, -0.3)
+  // deux bras parallèles + ressorts, sur chaque segment
+  const segment = (a: THREE.Vector3, b: THREE.Vector3) => {
+    for (const dx of [-0.022, 0.022]) g.add(rod(a.clone().setX(a.x + dx), b.clone().setX(b.x + dx), 0.011, black))
+    const dir = b.clone().sub(a)
+    const s0 = a.clone().addScaledVector(dir, 0.15).setY(a.y + dir.y * 0.15 + 0.045)
+    const s1 = a.clone().addScaledVector(dir, 0.55).setY(a.y + dir.y * 0.55 + 0.045)
+    g.add(rod(s0, s1, 0.016, spring))
+    // spires du ressort
+    for (let k = 0; k <= 10; k++) {
+      const c = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 4, 10), spring)
+      c.position.lerpVectors(s0, s1, k / 10)
+      c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), s1.clone().sub(s0).normalize())
+      g.add(c)
+    }
+  }
+  segment(p0, p1)
+  segment(p1, p2)
+  // articulations
+  for (const p of [p0, p1, p2]) {
+    const j = cyl(0.03, 0.03, 0.08, black, 14)
+    j.rotation.z = Math.PI / 2
+    j.position.copy(p)
+    g.add(j)
+  }
+
+  // suspension + micro, orienté vers la bouche
+  const head = new THREE.Group()
+  head.add(rod(V(0, 0, 0), V(0, -0.12, 0), 0.012, black))
+  const ringMat = mat('#1a1720', { rough: 0.5 })
+  for (const y of [-0.2, -0.36]) {
+    const r = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.009, 6, 24), ringMat)
+    r.rotation.x = Math.PI / 2
+    r.position.y = y
+    head.add(r)
+  }
+  head.add(rod(V(0.085, -0.12, 0), V(0.085, -0.36, 0), 0.006, ringMat))
+  head.add(rod(V(-0.085, -0.12, 0), V(-0.085, -0.36, 0), 0.006, ringMat))
+  head.add(rod(V(-0.085, -0.12, 0), V(0.085, -0.12, 0), 0.006, ringMat))
+  // élastiques croisés
+  const band = mat('#2b2733', { rough: 1 })
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2
+    head.add(rod(V(Math.cos(a) * 0.085, -0.2, Math.sin(a) * 0.085), V(Math.cos(a) * 0.05, -0.27, Math.sin(a) * 0.05), 0.003, band))
+  }
+  // corps du micro
+  const mic = new THREE.Group()
+  mic.add(at(cyl(0.05, 0.046, 0.3, matte, 24), 0, 0, 0))
+  const grille = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.12, 24, 1, true), mat('#4a4652', { metal: 0.7, rough: 0.35 }))
+  grille.position.y = 0.2
+  mic.add(grille)
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.052, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('#4a4652', { metal: 0.7, rough: 0.35 }))
+  cap.position.y = 0.26
+  mic.add(cap)
+  for (let k = 0; k < 4; k++) mic.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.053, 0.0025, 4, 24), matte), 0, 0.15 + k * 0.03, 0).rotateX(Math.PI / 2))
+  mic.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.006, 6, 24), mat('#d9a441', { metal: 0.9, rough: 0.25 })), 0, 0.142, 0).rotateX(Math.PI / 2))
+  mic.add(at(cyl(0.02, 0.02, 0.04, mat('#c9c4d0', { metal: 0.8 }), 12), 0, -0.17, 0))
+  mic.position.y = -0.28
+  head.add(mic)
+  head.position.copy(p2)
+  head.rotation.set(-0.55, 0.25, 0)
+  head.traverse((o) => (o.castShadow = true))
+  g.add(head)
+
+  // câble XLR qui redescend le long du bras
+  g.updateMatrixWorld(true)
+  const plug = new THREE.Vector3(0, -0.19, 0)
+  mic.localToWorld(plug)
+  g.worldToLocal(plug)
+  const curve = new THREE.CatmullRomCurve3([plug, V(-0.85, 1.62, -0.2), p2.clone().add(V(-0.05, -0.08, 0.05)), p1.clone().add(V(0.04, -0.08, 0)), p0.clone().add(V(0.05, -0.1, 0)), V(-1.42, 1.1, 0.7), V(-1.3, 0.4, 0.75)])
+  const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 0.008, 6), mat('#141218', { rough: 0.6 }))
+  g.add(cable)
+  return g
+}
+
+/** Casque fermé posé debout sur ses oreillettes. */
+function makeHeadphones() {
+  const g = new THREE.Group()
+  const shell = mat('#1d1a22', { rough: 0.4, metal: 0.2 })
+  const pad = mat('#2b2632', { rough: 0.95 })
+  const metal = mat('#b9b4c2', { metal: 0.85, rough: 0.25 })
+  const R = 0.18
+  const band = new THREE.Mesh(new THREE.TorusGeometry(R, 0.016, 10, 40, Math.PI), metal)
+  band.position.y = 0.12
+  g.add(band)
+  const cushion = new THREE.Mesh(new THREE.TorusGeometry(R - 0.018, 0.022, 10, 40, Math.PI * 0.62), pad)
+  cushion.position.y = 0.12
+  cushion.rotation.z = Math.PI * 0.19
+  cushion.scale.z = 1.4
+  g.add(cushion)
+  for (const side of [-1, 1]) {
+    // fourche
+    g.add(rod(new THREE.Vector3(side * R, 0.12, 0), new THREE.Vector3(side * R, 0.08, 0), 0.01, metal))
+    const yoke = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.008, 6, 20, Math.PI), metal)
+    yoke.rotation.set(0, Math.PI / 2, Math.PI)
+    yoke.position.set(side * R, 0.09, 0)
+    g.add(yoke)
+    // coque + coussinet
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.05, 28), shell)
+    cup.rotation.z = Math.PI / 2
+    cup.scale.set(1, 1, 1.2)
+    cup.position.set(side * (R + 0.005), 0.085, 0)
+    g.add(cup)
+    const ear = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.028, 10, 28), pad)
+    ear.rotation.y = Math.PI / 2
+    ear.scale.set(1, 1.2, 1)
+    ear.position.set(side * (R - 0.035), 0.085, 0)
+    g.add(ear)
+    // logo
+    const logo = new THREE.Mesh(new THREE.CircleGeometry(0.03, 20), metal)
+    logo.rotation.y = side * Math.PI / 2
+    logo.position.set(side * (R + 0.032), 0.085, 0)
+    g.add(logo)
+  }
+  g.traverse((o) => (o.castShadow = true))
+  g.add(at(blob(0.6, 0.35, 0.35), 0, -0.235, 0))
+  return g
+}
+
+/** Support à trois emplacements, avec les trois téléphones de test allumés. */
+function makePhoneStand() {
+  const g = new THREE.Group()
+  const alu = mat('#c9c6cf', { metal: 0.75, rough: 0.3 })
+  g.add(at(box(0.5, 0.025, 0.16, alu, 0.01), 0, 0.012, 0))
+  const phones: [string, number][] = [
+    ['#1b1a20', 280],
+    ['#f1eef4', 20],
+    ['#5b4a8a', 190],
+  ]
+  phones.forEach(([body, hue], i) => {
+    const x = -0.17 + i * 0.17
+    // berceau incliné
+    const back = box(0.05, 0.12, 0.012, alu, 0.004)
+    back.position.set(x, 0.07, 0.045)
+    back.rotation.x = -0.3
+    g.add(back)
+    g.add(at(box(0.13, 0.02, 0.025, alu, 0.006), x, 0.035, -0.035))
+    const phone = new THREE.Group()
+    phone.add(box(0.11, 0.23, 0.012, mat(body, { rough: 0.3, metal: 0.3 }), 0.012))
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.21), new THREE.MeshBasicMaterial({ map: T.phoneScreenTexture(hue, i), toneMapped: false }))
+    screen.position.z = -0.0065
+    screen.rotation.y = Math.PI
+    phone.add(screen)
+    phone.position.set(x, 0.16, 0.02)
+    phone.rotation.x = -0.3
+    g.add(phone)
+  })
+  g.traverse((o) => (o.castShadow = true))
+  return g
+}
+
+/** MacBook ouvert sur un support en aluminium. */
+function makeMacOnStand() {
+  const g = new THREE.Group()
+  const alu = mat('#c4c2ca', { metal: 0.8, rough: 0.28 })
+  const space = mat('#8e8c96', { metal: 0.7, rough: 0.3 })
+  // support : deux flancs inclinés et un plateau
+  for (const x of [-0.24, 0.24]) {
+    const side = box(0.025, 0.16, 0.36, alu, 0.01)
+    side.position.set(x, 0.08, 0.02)
+    side.rotation.x = 0.25
+    g.add(side)
+  }
+  const plate = new THREE.Group()
+  plate.add(box(0.56, 0.012, 0.38, alu, 0.006))
+  plate.add(at(box(0.56, 0.03, 0.012, alu, 0.004), 0, 0.02, -0.19))
+  // le Mac
+  const base = box(0.6, 0.018, 0.42, space, 0.012)
+  base.position.y = 0.016
+  plate.add(base)
+  const kb = plane(0.5, 0.17, mat('#1b1a20', { rough: 0.8 }))
+  kb.rotation.x = -Math.PI / 2
+  kb.position.set(0, 0.026, -0.02)
+  plate.add(kb)
+  const lid = new THREE.Group()
+  lid.add(at(box(0.6, 0.4, 0.01, space, 0.01), 0, 0.2, 0))
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.36), new THREE.MeshBasicMaterial({ map: T.macScreenTexture(), toneMapped: false }))
+  scr.position.set(0, 0.2, -0.006)
+  scr.rotation.y = Math.PI
+  lid.add(scr)
+  lid.position.set(0, 0.025, 0.2)
+  lid.rotation.x = 0.28
+  plate.add(lid)
+  plate.position.set(0, 0.18, 0.02)
+  plate.rotation.x = -0.25
+  g.add(plate)
+  g.traverse((o) => (o.castShadow = true))
+  g.add(at(blob(0.8, 0.6), 0, 0.002, 0.05))
+  return g
+}
+
+/** Le Gwenn-ha-Du, légèrement ondulé, punaisé au mur. */
+function makeFlag(x: number, y: number) {
+  const w = 1.8
+  const h = 1.2
+  const geo = new THREE.PlaneGeometry(w, h, 24, 16)
+  const pos = geo.attributes.position as THREE.BufferAttribute
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i)
+    const py = pos.getY(i)
+    pos.setZ(i, 0.035 + Math.sin(px * 4.2 + py * 1.3) * 0.02 + Math.sin(px * 9) * 0.006)
+  }
+  geo.computeVertexNormals()
+  const flag = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: T.breizhFlagTexture(), roughness: 0.9, side: THREE.DoubleSide }))
+  flag.receiveShadow = true
+  const g = new THREE.Group()
+  g.add(flag)
+  for (const [px, py] of [
+    [-w / 2 + 0.05, h / 2 - 0.05],
+    [w / 2 - 0.05, h / 2 - 0.05],
+  ])
+    g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), mat('#e07a35', { rough: 0.4 })), px, py, 0.06))
+  g.position.set(x, y, 0)
+  return g
 }

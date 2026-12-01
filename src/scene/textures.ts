@@ -679,6 +679,110 @@ export function sisalTexture() {
   return t
 }
 
+/** Gwenn-ha-Du : 9 bandes (5 noires, 4 blanches) et un franc-canton d'hermine à 11 mouchetures. */
+export function breizhFlagTexture() {
+  return canvas(600, 400, (g, w, h) => {
+    const band = h / 9
+    for (let i = 0; i < 9; i++) {
+      g.fillStyle = i % 2 === 0 ? '#16131a' : '#f4f1ea'
+      g.fillRect(0, i * band, w, band + 1)
+    }
+    // franc-canton : 5 bandes de haut, en haut à gauche
+    const cw = w * 0.42
+    const ch = band * 5
+    g.fillStyle = '#f4f1ea'
+    g.fillRect(0, 0, cw, ch)
+    const ermine = (x: number, y: number, s: number) => {
+      g.fillStyle = '#16131a'
+      // trois points en haut
+      for (const dx of [-1, 0, 1]) {
+        g.beginPath()
+        g.arc(x + dx * s * 0.42, y - s * (dx === 0 ? 0.62 : 0.45), s * 0.17, 0, Math.PI * 2)
+        g.fill()
+      }
+      // la queue d'hermine, évasée vers le bas
+      g.beginPath()
+      g.moveTo(x - s * 0.12, y - s * 0.3)
+      g.lineTo(x + s * 0.12, y - s * 0.3)
+      g.quadraticCurveTo(x + s * 0.2, y + s * 0.2, x + s * 0.5, y + s * 0.65)
+      g.lineTo(x + s * 0.15, y + s * 0.45)
+      g.lineTo(x, y + s * 0.8)
+      g.lineTo(x - s * 0.15, y + s * 0.45)
+      g.lineTo(x - s * 0.5, y + s * 0.65)
+      g.quadraticCurveTo(x - s * 0.2, y + s * 0.2, x - s * 0.12, y - s * 0.3)
+      g.fill()
+    }
+    // 11 mouchetures, en rangées de 4, 3, 4
+    const rows = [4, 3, 4]
+    const s = ch / 6.2
+    rows.forEach((n, r) => {
+      for (let i = 0; i < n; i++) ermine(cw * ((i + (n === 3 ? 1 : 0.5)) / 4), ch * (0.2 + r * 0.31), s)
+    })
+    // un peu de tissu
+    for (let i = 0; i < 4000; i++) {
+      g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},.05)`
+      g.fillRect(Math.random() * w, Math.random() * h, 1, 2)
+    }
+  })
+}
+
+/** Écran de téléphone : fond d'écran, heure, et l'app en test. */
+export function phoneScreenTexture(hue: number, i: number) {
+  return canvas(100, 210, (g, w, h) => {
+    const grd = g.createLinearGradient(0, 0, w, h)
+    grd.addColorStop(0, `hsl(${hue}, 70%, 55%)`)
+    grd.addColorStop(1, `hsl(${hue + 60}, 60%, 25%)`)
+    g.fillStyle = grd
+    g.fillRect(0, 0, w, h)
+    g.fillStyle = '#fff'
+    g.textAlign = 'center'
+    g.font = '600 26px "IBM Plex Mono"'
+    g.fillText(['01:26', '02:47', '01:26'][i], w / 2, 56)
+    g.font = '9px "IBM Plex Mono"'
+    g.fillText(['mardi', 'build ✓', 'mercredi'][i], w / 2, 72)
+    // la pochette d'un projet en test
+    g.fillStyle = 'rgba(255,255,255,.85)'
+    g.beginPath()
+    g.roundRect(18, 110, w - 36, 64, 8)
+    g.fill()
+    g.fillStyle = `hsl(${hue}, 50%, 30%)`
+    g.fillRect(26, 118, 24, 24)
+    g.fillRect(56, 120, 26, 4)
+    g.fillRect(56, 130, 18, 4)
+  })
+}
+
+/** L'écran du Mac : le terminal qui lance les tests. */
+export function macScreenTexture() {
+  return canvas(560, 360, (g, w, h) => {
+    g.fillStyle = '#16121d'
+    g.fillRect(0, 0, w, h)
+    g.fillStyle = '#211a2b'
+    g.fillRect(0, 0, w, 26)
+    g.fillStyle = '#9d8fae'
+    g.font = '13px "IBM Plex Mono"'
+    g.fillText('studio-126 — zsh', 200, 18)
+    const lines: [string, string][] = [
+      ['> npm run check', '#f1e8f7'],
+      ['', ''],
+      [' ✓ tests/unit/state.test.ts (24)', '#8be28b'],
+      [' ✓ tests/unit/projects.test.ts (9)', '#8be28b'],
+      [' ✓ tests/unit/tracklist.test.ts (5)', '#8be28b'],
+      [' ✓ tests/unit/walls.test.ts (5)', '#8be28b'],
+      ['', ''],
+      [' Tests  43 passed', '#f1e8f7'],
+      [' ✓ built in 2.21s', '#8be28b'],
+      [' 27 passed (playwright)', '#8be28b'],
+      ['> _', '#3ee6e0'],
+    ]
+    g.font = '15px "IBM Plex Mono"'
+    lines.forEach(([t, c], i) => {
+      g.fillStyle = c || '#fff'
+      g.fillText(t, 18, 54 + i * 26)
+    })
+  })
+}
+
 export function bookSpineColors() {
   return ['#2a3f6b', '#e9e4dc', '#c23a2a', '#1f1f24', '#e3b13c', '#3a6b4c', '#f1e8f7', '#6b3a7a', '#2c2c38', '#d4cfc6']
 }

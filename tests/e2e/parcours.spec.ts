@@ -120,3 +120,33 @@ test('rien ne cache les pochettes depuis la vue d’accueil', async ({ page }) =
   })
   expect(hits).toEqual(hits.map(() => true))
 })
+
+test('les cordes (basse, guitare) restent à un volume raisonnable et s’éteignent', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'même moteur audio que sur ordinateur')
+  await enter(page)
+  const levels = await page.evaluate(async () => {
+    const out: Record<string, { peak: number; tail: number }> = {}
+    for (const bass of [true, false]) {
+      const ctx = new OfflineAudioContext(1, 44100 * 3, 44100)
+      const a = new window.__126.Audio()
+      a.init(ctx)
+      a.pluck(0, bass)
+      a.pluck(7, bass)
+      const data = (await ctx.startRendering()).getChannelData(0)
+      let peak = 0
+      let tail = 0
+      for (let i = 0; i < data.length; i++) {
+        const v = Math.abs(data[i])
+        if (v > peak) peak = v
+        if (i > 44100 * 2.5 && v > tail) tail = v
+      }
+      out[bass ? 'basse' : 'guitare'] = { peak, tail }
+    }
+    return out
+  })
+  for (const [name, { peak, tail }] of Object.entries(levels)) {
+    expect(peak, `${name} : pic`).toBeLessThan(0.6)
+    expect(peak, `${name} : audible`).toBeGreaterThan(0.01)
+    expect(tail, `${name} : la note s’éteint`).toBeLessThan(0.01)
+  }
+})
