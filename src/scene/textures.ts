@@ -292,6 +292,9 @@ const COVERS: Record<string, (g: Ctx, w: number, h: number, p: Project | null) =
   },
 }
 
+/** Les projets qui ont une pochette dessinée (les autres reçoivent la pochette vide). */
+export const COVER_SLUGS = Object.keys(COVERS).filter((k) => k !== 'blank')
+
 // ---------- Posters ----------
 export function posterUfo() {
   return canvas(360, 520, (g, w, h) => {

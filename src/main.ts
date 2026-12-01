@@ -1,11 +1,17 @@
 import './style.css'
 import * as THREE from 'three'
-import { PROJECTS, CONTACT, type Project } from './data/projects'
+import { CONTACT, type Project } from './data/projects'
 import { Audio, type DrumHit } from './audio'
 import { buildRoom, type Room, type DrumId } from './scene/room'
 import { Stage, type Hit } from './scene/stage'
 import { drawCodeScreen, drawDawScreen, drawProjectScreen } from './scene/textures'
 import { ease, lerp, tween, wait } from './scene/helpers'
+import { AMBIANCES, createStudioStore, slugFromPath, terminalLines, type Panel } from './state'
+
+// L'état du site (disque en cours, fiche ouverte, son, lumière, ambiance…) vit dans un store zustand.
+const store = createStudioStore()
+const st = () => store.getState()
+if (location.search.includes('debug')) Object.assign(window, { __126: { store } })
 
 // ---------------------------------------------------------------------------
 // Éléments d'interface
@@ -51,16 +57,19 @@ function toast(msg: string, ms = 2800) {
 // La lumière (tracklist) : la version sans 3D, toujours à un clic
 // ---------------------------------------------------------------------------
 let stage: Stage | null = null
-function setLight(on: boolean) {
+function renderLight(on: boolean) {
   body.classList.toggle('light-on', on)
   ui.light.setAttribute('aria-pressed', String(on))
   ui.light.querySelector('.label')!.textContent = on ? 'Éteindre la lumière' : 'Allumer la lumière'
   stage?.pause(on)
-  if (on) closePanels()
+}
+function setLight(on: boolean) {
+  if (on) closePanels(true, true)
+  st().setLight(on)
 }
 ui.light.addEventListener('click', (e) => {
   if (!stage) return toast('Ta machine n’aime pas la 3D ce soir. Voilà la tracklist, c’est la même musique.')
-  setLight(!body.classList.contains('light-on'))
+  setLight(!st().light)
   if ((e as MouseEvent).detail > 0) ui.light.blur()
 })
 
@@ -77,12 +86,7 @@ function webglOk() {
 // Son
 // ---------------------------------------------------------------------------
 const audio = new Audio()
-let soundOn = false
-try {
-  soundOn = localStorage.getItem('126-son') === '1'
-} catch {}
-function setSound(on: boolean) {
-  soundOn = on
+function renderSound(on: boolean) {
   ui.sound.setAttribute('aria-pressed', String(on))
   ui.sound.querySelector('.label')!.textContent = on ? 'Couper le son' : 'Monter le son'
   if (on) audio.startMusic()
@@ -92,15 +96,35 @@ function setSound(on: boolean) {
   } catch {}
 }
 ui.sound.addEventListener('click', (e) => {
-  setSound(!soundOn)
+  st().setSound(!st().sound)
   // après un clic souris, on rend le focus à la pièce : Espace doit rester la grosse caisse
   if (e.detail > 0) ui.sound.blur()
 })
 // le son mémorisé ne peut démarrer qu'après un premier geste
-if (soundOn) {
-  soundOn = false
-  addEventListener('pointerdown', () => setSound(true), { once: true })
+try {
+  if (localStorage.getItem('126-son') === '1') addEventListener('pointerdown', () => st().setSound(true), { once: true })
+} catch {}
+
+// ---------------------------------------------------------------------------
+// L'interface suit le store
+// ---------------------------------------------------------------------------
+function renderPanels(panel: Panel) {
+  const project = panel === 'project'
+  const contact = panel === 'contact'
+  ui.panel.classList.toggle('on', project)
+  ui.panel.setAttribute('aria-hidden', String(!project))
+  ui.contact.classList.toggle('on', contact)
+  ui.contact.setAttribute('aria-hidden', String(!contact))
+  body.classList.toggle('panel-open', project || contact)
+  frameForPanel(project || contact)
+  if (project) setTimeout(() => ui.panelClose.focus({ preventScroll: true }), 300)
+  if (contact) setTimeout(() => ui.contactMail.focus({ preventScroll: true }), 300)
 }
+store.subscribe((s, prev) => {
+  if (s.panel !== prev.panel) renderPanels(s.panel)
+  if (s.sound !== prev.sound) renderSound(s.sound)
+  if (s.light !== prev.light) renderLight(s.light)
+})
 
 // ---------------------------------------------------------------------------
 // Démarrage
@@ -110,6 +134,7 @@ async function boot() {
     body.classList.remove('intro')
     setLight(true)
     toast('Ta machine n’aime pas la 3D ce soir. Voilà la tracklist, c’est la même musique.', 5000)
+    body.dataset.ready = '1'
     return
   }
   // les textures de la pièce sont peintes avec les polices du site
@@ -128,18 +153,18 @@ async function boot() {
   wire(s, room)
   s.start()
   // accès de debug pour les tests navigateur (?debug)
-  if (location.search.includes('debug')) Object.assign(window, { __126: { stage: s, room, THREE } })
+  if (location.search.includes('debug')) Object.assign(window, { __126: { store, stage: s, room, THREE } })
 
   if (reducedMotion) {
     body.classList.remove('intro')
     for (const k of Object.keys(level) as (keyof typeof level)[]) if (k !== 'pulse') level[k] = 1
     setLight(true)
+    body.dataset.ready = '1'
     return
   }
   await intro(s)
-  const slug = location.pathname.match(/^\/piste\/([\w-]+)/)?.[1]
-  const i = slug ? room.vinyls.findIndex((v) => v.project?.slug === slug) : -1
-  if (i >= 0) playVinyl(i)
+  const i = vinylForPath(room, location.pathname)
+  if (i >= 0) playVinyl(i, false)
   // ça rame ? on propose la tracklist
   setTimeout(() => {
     if (s.fps < 20) toast('Ça rame un peu ici. La tracklist est en haut à droite : « Allumer la lumière ».', 5000)
@@ -149,12 +174,6 @@ async function boot() {
 // ---------------------------------------------------------------------------
 // Niveaux de lumière (intro + ambiances du néon)
 // ---------------------------------------------------------------------------
-const AMBIANCES = [
-  { name: 'violet et néon', violet: 1, neon: 1, amber: 1 },
-  { name: 'tout ambre', violet: 0.3, neon: 0.55, amber: 1.7 },
-  { name: 'tout violet', violet: 1.6, neon: 0.12, amber: 0.35 },
-]
-let ambiance = 0
 const level = { fairy: 0, neon: 0, violet: 0, screens: 0, amber: 0, pulse: 0 }
 let base: Record<string, number> = {}
 let roomRef: Room
@@ -176,7 +195,7 @@ function captureBase(r: Room) {
 
 function applyLevels() {
   const r = roomRef
-  const a = AMBIANCES[ambiance]
+  const a = AMBIANCES[st().ambiance]
   const v = level.violet * a.violet * (1 + level.pulse * 0.35)
   r.lights.hemi.intensity = base.hemi * (0.25 + 0.75 * level.violet) * (0.6 + 0.4 * a.violet)
   r.lights.violet.intensity = base.violet * v
@@ -232,6 +251,7 @@ async function intro(s: Stage) {
   for (const [k] of steps) level[k] = 1
   await spin
   ui.hint.textContent = touch ? 'glisse pour tourner · touche un vinyle' : 'glisse pour tourner · clique un vinyle'
+  body.dataset.ready = '1'
 }
 
 // ---------------------------------------------------------------------------
@@ -258,23 +278,13 @@ const DRUM_LABEL: Record<DrumId, string> = {
   ride: 'ride · G',
 }
 
-let playing: number | null = null
-let busy = false
 let hoverVinyl = -1
 const wobble = new Map<THREE.Object3D, { v: number; a: number; axis: 'x' | 'z' | 'y'; base: number }>()
 let ufoState: 'idle' | 'flying' | 'fleeing' = 'idle'
 let ufoNext = 30
 let ufoT = 0
-let ufoSeen = 0
 let gyroAsked = false
 // Moustache
-const CAT_LINES = [
-  'Moustache ne se lève pas pour moins qu’une croquette.',
-  'Moustache supervise le code. Il valide en silence.',
-  'Ronron à 25 Hz. Moustache est d’accord avec ce commit.',
-  'Moustache te tolère. C’est déjà beaucoup.',
-]
-let catClicks = 0
 let catMood = 0
 let catBlink = 3
 let catEar = 5
@@ -328,6 +338,7 @@ function wire(s: Stage, room: Room) {
     } else ui.tooltip.classList.remove('on')
     const vi = h?.kind === 'vinyl' ? (h.data.index as number) : -1
     if (vi !== hoverVinyl) {
+      const { playing } = st()
       if (hoverVinyl >= 0 && hoverVinyl !== playing) liftSleeve(hoverVinyl, 0)
       if (vi >= 0 && vi !== playing) liftSleeve(vi, 1)
       hoverVinyl = vi
@@ -341,8 +352,7 @@ function wire(s: Stage, room: Room) {
     switch (h.kind) {
       case 'vinyl': {
         const i = h.data.index as number
-        if (!room.vinyls[i].project) return openContact()
-        if (playing === i) return
+        if (!room.vinyls[i].project) return st().openContact()
         playVinyl(i)
         break
       }
@@ -364,9 +374,9 @@ function wire(s: Stage, room: Room) {
         break
       }
       case 'neon':
-        ambiance = (ambiance + 1) % AMBIANCES.length
+        st().nextAmbiance()
         audio.click()
-        toast(`Ambiance : ${AMBIANCES[ambiance].name}`, 1600)
+        toast(`Ambiance : ${AMBIANCES[st().ambiance].name}`, 1600)
         break
       case 'lamp': {
         const on = room.lamp.light.intensity > 0.1
@@ -376,7 +386,7 @@ function wire(s: Stage, room: Room) {
         break
       }
       case 'whiteboard':
-        openContact()
+        st().openContact()
         break
       case 'gameboy':
         audio.jingle('square', [0, 7, 12, 16, 19, 24])
@@ -385,9 +395,9 @@ function wire(s: Stage, room: Room) {
       case 'ufo':
         if (ufoState === 'flying') {
           ufoState = 'fleeing'
-          ufoSeen++
+          const seen = st().spotUfo()
           audio.zap()
-          toast(ufoSeen === 1 ? 'Ovni repéré. Personne ne va te croire.' : `Ovni repéré ×${ufoSeen}. Ils reviennent souvent, la nuit.`)
+          toast(seen === 1 ? 'Ovni repéré. Personne ne va te croire.' : `Ovni repéré ×${seen}. Ils reviennent souvent, la nuit.`)
         }
         break
       case 'plush':
@@ -399,14 +409,14 @@ function wire(s: Stage, room: Room) {
         const head = room.cat.head
         const r0 = head.rotation.z
         tween(0.6, (k) => (head.rotation.z = r0 + Math.sin(k * Math.PI) * 0.35), ease.out)
-        toast(CAT_LINES[catClicks++ % CAT_LINES.length], 2600)
+        toast(st().petCat(), 2600)
         break
       }
     }
   }
 
   addEventListener('keydown', (e) => {
-    if (body.classList.contains('intro') || body.classList.contains('light-on')) return
+    if (body.classList.contains('intro') || st().light) return
     if ((e.target as HTMLElement).closest('a,button,input,textarea')) return
     if (e.code === 'Escape') return closePanels()
     const d = DRUM_KEYS[e.code]
@@ -417,12 +427,11 @@ function wire(s: Stage, room: Room) {
   })
 
   ui.panelClose.addEventListener('click', () => closePanels())
-  ui.contactClose.addEventListener('click', () => closePanels())
+  ui.contactClose.addEventListener('click', () => st().closeContact())
   addEventListener('popstate', () => {
-    const slug = location.pathname.match(/^\/piste\/([\w-]+)/)?.[1]
-    const i = slug ? room.vinyls.findIndex((v) => v.project?.slug === slug) : -1
+    const i = vinylForPath(room, location.pathname)
     if (i >= 0) playVinyl(i, false)
-    else closePanels(false)
+    else closePanels(false, true)
   })
 
   // sur mobile : l'inclinaison du téléphone fait pivoter la pièce
@@ -468,6 +477,7 @@ function wire(s: Stage, room: Room) {
     steamPos.needsUpdate = true
     ;(room.steam.material as THREE.PointsMaterial).opacity = 0.3
 
+    const { playing, busy } = st()
     // écrans
     screenT += dt
     if (screenT > 0.25) {
@@ -543,7 +553,7 @@ function wire(s: Stage, room: Room) {
 
   // première visite : on souffle l'astuce de la batterie
   setTimeout(() => {
-    if (!body.classList.contains('light-on') && !touch) toast('La batterie est branchée. Espace pour la grosse caisse, F pour la caisse claire.', 4200)
+    if (!st().light && !touch && !ui.toast.classList.contains('on')) toast('La batterie est branchée. Espace pour la grosse caisse, F pour la caisse claire.', 4200)
   }, 14000)
 }
 
@@ -588,16 +598,21 @@ function liftSleeve(i: number, k: number) {
 const VIEW_HOME = -Math.PI / 4
 const VIEW_DESK = (-3 * Math.PI) / 4
 
+function vinylForPath(room: Room, pathname: string) {
+  const slug = slugFromPath(pathname)
+  return slug ? room.vinyls.findIndex((v) => v.project?.slug === slug) : -1
+}
+
 async function playVinyl(i: number, push = true) {
-  if (busy || !stage) return
+  if (!stage) return
   const s = stage
   const room = roomRef
-  busy = true
-  closeContact()
-  if (playing !== null && playing !== i) await returnDisc(playing, true)
   const v = room.vinyls[i]
-  const p = v.project!
-  playing = i
+  const p = v.project
+  if (!p) return
+  const began = st().beginPlay(i)
+  if (!began) return
+  if (began.previous !== null) await returnDisc(began.previous, true)
   if (push) history.pushState({}, '', `/piste/${p.slug}`)
   document.title = `${p.title} · Studio 126`
 
@@ -632,8 +647,8 @@ async function playVinyl(i: number, push = true) {
   audio.needle()
   if (touch && 'vibrate' in navigator) navigator.vibrate([10, 40, 10])
   audio.jingle(p.jingle.wave, p.jingle.notes)
-  busy = false
-  openPanel(p)
+  fillPanel(p)
+  st().landed()
 }
 
 async function returnDisc(i: number, quick = false) {
@@ -660,25 +675,13 @@ async function returnDisc(i: number, quick = false) {
   disc.visible = false
 }
 
-function openPanel(p: Project) {
+function fillPanel(p: Project) {
   ui.panelTitle.innerHTML = p.title.replace(/(\S+)$/, '<em>$1</em>')
   ui.panelPitch.textContent = p.pitch
   ui.panelHighlights.innerHTML = p.highlights.map((h) => `<li>${h}</li>`).join('')
   ui.panelLink.href = p.url
-  ui.panel.classList.add('on')
-  ui.panel.setAttribute('aria-hidden', 'false')
-  frameForPanel(true)
-  body.classList.add('panel-open')
   // le terminal tape les infos
-  const lines = [
-    `> play ${p.slug}.flac`,
-    `  client ........ ${p.client}`,
-    `  concept ....... ${p.concept}`,
-    `  stack ......... ${p.stack.join(' · ').toLowerCase()}`,
-    `  année ......... ${p.year}`,
-    `  ▶ en ligne`,
-  ]
-  const full = lines.join('\n')
+  const full = terminalLines(p)
   const token = Symbol()
   ;(ui.panelTerm as unknown as { _t: symbol })._t = token
   const t0 = performance.now()
@@ -689,25 +692,21 @@ function openPanel(p: Project) {
     if (n < full.length) requestAnimationFrame(type)
   }
   type()
-  setTimeout(() => ui.panelClose.focus({ preventScroll: true }), 300)
 }
 
-async function closePanels(push = true) {
-  closeContact()
-  if (!ui.panel.classList.contains('on') && playing === null) return
-  ui.panel.classList.remove('on')
-  ui.panel.setAttribute('aria-hidden', 'true')
-  body.classList.remove('panel-open')
-  frameForPanel(false)
+/** Échap, « remettre le disque », retour arrière… `all` ferme aussi le disque sous le contact. */
+async function closePanels(push = true, all = false) {
+  if (st().panel === 'contact') {
+    st().closeContact()
+    if (!all && st().panel === 'project') return
+  }
+  const i = st().beginReturn()
+  if (i === null) return
   document.title = 'Studio 126 · Dev créatif, codé la nuit'
   if (push && location.pathname !== '/') history.pushState({}, '', '/')
-  if (playing === null || busy) return
-  busy = true
-  const i = playing
   stage?.setView(VIEW_HOME, 0.62, stage.homeZoom)
   await returnDisc(i)
-  playing = null
-  busy = false
+  st().returned()
 }
 
 function frameForPanel(open: boolean) {
@@ -717,23 +716,4 @@ function frameForPanel(open: boolean) {
   stage.shiftTarget.y = open && narrow ? innerHeight * 0.26 : 0
 }
 
-function openContact() {
-  ui.contact.classList.add('on')
-  ui.contact.setAttribute('aria-hidden', 'false')
-  frameForPanel(true)
-  body.classList.add('panel-open')
-  setTimeout(() => ui.contactMail.focus({ preventScroll: true }), 300)
-}
-function closeContact() {
-  if (!ui.contact.classList.contains('on')) return
-  ui.contact.classList.remove('on')
-  ui.contact.setAttribute('aria-hidden', 'true')
-  if (!ui.panel.classList.contains('on')) {
-    body.classList.remove('panel-open')
-    frameForPanel(false)
-  }
-}
-
-// le hover sur la tracklist n'a pas besoin de la scène
-void PROJECTS
 boot()

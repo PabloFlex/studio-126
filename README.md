@@ -12,7 +12,28 @@ npm install
 npm run dev
 ```
 
-`npm run build` vérifie les types puis construit dans `dist/`. Site statique, prêt pour Vercel (`vercel.json` gère les liens `/piste/<projet>`).
+`npm run build` vérifie les types puis construit dans `dist/`. Site statique, déployé sur Vercel à chaque push sur `main` (`vercel.json` gère les liens `/piste/<projet>`).
+
+## Scripts
+
+| Commande | Rôle |
+| --- | --- |
+| `npm run dev` | serveur de développement |
+| `npm run typecheck` | vérification des types (TypeScript strict) |
+| `npm test` | tests unitaires (Vitest) : store, projets, tracklist, murs |
+| `npm run build` | types + build de production |
+| `npm run e2e` | smoke tests et parcours end to end (Playwright, ordinateur + mobile) |
+| `npm run check` | tout ce qui précède, comme la CI |
+
+La CI GitHub Actions (`.github/workflows/ci.yml`) lance `check` à chaque push et pull request.
+
+## Tests
+
+- **Unitaires** (`tests/unit`) : les transitions du store (jouer, changer, ranger un vinyle, contact, lumière, son, ambiances, Moustache), la validité des projets (slugs, liens, couleurs, pochettes), la tracklist générée (ordre, liens, échappement HTML), les murs qui se baissent selon l'angle.
+- **Smoke** (`tests/e2e/smoke.spec.ts`) : la page charge sans erreur, la tracklist est dans le HTML, marche sans JavaScript et s'affiche d'office en animations réduites.
+- **End to end** (`tests/e2e/parcours.spec.ts`) : vinyle → platine → fiche → retour, lien direct, bouton retour du navigateur, pochette vide → contact, lumière, Moustache, Échap, batterie au clavier, tiroir sur mobile, et aucune pochette cachée depuis la vue d'accueil.
+
+La 3D tourne en WebGL logiciel dans les tests : c'est lent, mais ça marche sans carte graphique (CI comprise).
 
 ## Ajouter un projet
 
@@ -30,7 +51,10 @@ Le mur a 6 emplacements (2 rangées de 3). La tracklist (`Allumer la lumière`) 
 | `src/scene/textures.ts` | Tout ce qui est peint : pochettes, posters, tableau blanc, écrans |
 | `src/scene/stage.ts` | Rendu, caméra isométrique, rotation, murs qui se baissent, sélection |
 | `src/audio.ts` | Le son, 100 % Web Audio : boucle synthwave à 90 BPM, batterie, cordes, jingles |
-| `src/main.ts` | Intro, interactions, fiche projet, contact, tracklist, mobile |
+| `src/state.ts` | L'état du site (store `zustand/vanilla`) : disque en cours, fiche, son, lumière, ambiance |
+| `src/data/tracklist.ts` | La tracklist HTML générée au build |
+| `src/scene/walls.ts` | Quels murs se baissent selon l'angle de la caméra |
+| `src/main.ts` | Intro, interactions, fiche projet, contact, mobile ; l'interface suit le store |
 
 ## Raccourcis
 

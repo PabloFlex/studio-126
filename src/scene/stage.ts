@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { updateTweens } from './helpers'
 import type { Room } from './room'
+import { WALL_OUTWARD, wallFacesCamera } from './walls'
 
 // Le plateau : rendu, caméra orthographique isométrique, rotation à la main,
 // murs qui se baissent côté caméra, sélection à la souris.
@@ -223,9 +224,8 @@ export class Stage {
 
   /** Les murs entre la caméra et la pièce se baissent (coupe façon maison de poupée). */
   private updateWalls(dt: number) {
-    const dir = new THREE.Vector3(Math.sin(this.azimuth), 0, Math.cos(this.azimuth))
     for (const w of this.room.walls) {
-      const facing = w.outward.dot(dir) > 0.18
+      const facing = wallFacesCamera(WALL_OUTWARD[w.id], this.azimuth)
       const target = facing ? 1 : 0
       w.lowered += (target - w.lowered) * (1 - Math.pow(0.002, dt))
       const s = 1 - w.lowered * 0.96

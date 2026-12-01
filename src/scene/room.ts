@@ -1153,7 +1153,8 @@ function buildCatTree(root: THREE.Group): Cat {
   cat.traverse((o) => (o.castShadow = true))
   tree.add(cat)
 
-  tree.position.set(-4.05, 0, -4.05)
+  // contre le mur W, au nord du bureau en bois : il ne cache aucune pochette depuis la vue d'accueil
+  tree.position.set(-4.3, 0, -2.75)
   root.add(tree)
   return { group: cat, body, head, tail, ears, eyes }
 }
