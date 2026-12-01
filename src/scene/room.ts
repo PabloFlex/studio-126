@@ -1002,9 +1002,9 @@ export interface Cat {
   eyes: THREE.Object3D[]
 }
 
-/** Couleur du pelage de Moustache (angora à poil long). */
+/** Pelage de Moustache : angora à poil long, noir et blanc. */
 const FUR = '#f5efe6'
-const FUR_SHADE = '#e6dccd'
+const FUR_BLACK = '#1d1a22'
 
 function buildCatTree(root: THREE.Group): Cat {
   const tree = new THREE.Group()
@@ -1046,12 +1046,14 @@ function buildCatTree(root: THREE.Group): Cat {
 
   // ----- Moustache -----
   const fur = mat(FUR, { rough: 1 })
-  const furShade = mat(FUR_SHADE, { rough: 1 })
+  const furBlack = mat(FUR_BLACK, { rough: 0.95 })
+  // pelage bicolore peint par sommet (noir sur le dos et le haut de la tête, blanc dessous)
+  const coat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })
   const cat = new THREE.Group()
   cat.userData = { kind: 'cat' }
   const body = new THREE.Group()
   // un seul volume de poil long, bosselé et doux, plutôt que des boules
-  const torso = new THREE.Mesh(fluffy(0.3, 0.09, 1), fur)
+  const torso = new THREE.Mesh(fluffy(0.3, 0.09, 1, (v) => v.y > 0.1 || (v.z < -0.25 && v.y > -0.45)), coat)
   torso.scale.set(1, 0.92, 1.12)
   torso.position.set(0, 0.25, -0.04)
   body.add(torso)
@@ -1071,7 +1073,10 @@ function buildCatTree(root: THREE.Group): Cat {
 
   // tête
   const head = new THREE.Group()
-  const skull = new THREE.Mesh(fluffy(0.16, 0.05, 3), fur)
+  const skull = new THREE.Mesh(
+    fluffy(0.16, 0.05, 3, (v) => v.y > 0.05 && !(v.z > 0.6 && Math.abs(v.x) < 0.3 + (0.3 - v.y) * 0.4)),
+    coat,
+  )
   skull.scale.set(1.12, 0.95, 1)
   head.add(skull)
   for (const [x, y, z, s] of [
@@ -1087,12 +1092,12 @@ function buildCatTree(root: THREE.Group): Cat {
   const ears: THREE.Object3D[] = []
   for (const side of [-1, 1]) {
     const ear = new THREE.Group()
-    ear.add(at(new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.13, 12), fur), 0, 0.06, 0))
+    ear.add(at(new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.13, 12), furBlack), 0, 0.06, 0))
     const inner = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.09, 10), mat('#f2b8c0', { rough: 1 }))
     inner.position.set(0, 0.05, 0.018)
     ear.add(inner)
     // plumets au bout des oreilles
-    ear.add(at(cyl(0.004, 0.008, 0.06, fur, 4), 0, 0.15, 0))
+    ear.add(at(cyl(0.004, 0.008, 0.06, furBlack, 4), 0, 0.15, 0))
     ear.position.set(side * 0.095, 0.11, -0.01)
     ear.rotation.z = -side * 0.28
     head.add(ear)
@@ -1133,7 +1138,7 @@ function buildCatTree(root: THREE.Group): Cat {
   for (let i = 0; i < 8; i++) {
     const seg = new THREE.Group()
     seg.position.y = i === 0 ? 0 : 0.085
-    const puff = new THREE.Mesh(fluffy(1, 0.18, 10 + i), i % 2 ? fur : furShade)
+    const puff = new THREE.Mesh(fluffy(1, 0.18, 10 + i), i === 7 ? fur : furBlack)
     puff.scale.set(0.075 + i * 0.007, 0.09 + i * 0.006, 0.075 + i * 0.007)
     puff.position.y = 0.04
     seg.add(puff)
@@ -1154,15 +1159,19 @@ function buildCatTree(root: THREE.Group): Cat {
 }
 
 /** Sphère « poil long » : surface bosselée, mèches qui tombent vers le bas, ombrage lisse. */
-function fluffy(radius: number, amp: number, seed: number) {
+function fluffy(radius: number, amp: number, seed: number, isBlack?: (dir: THREE.Vector3) => boolean) {
   let geo: THREE.BufferGeometry = new THREE.IcosahedronGeometry(radius, 4)
   geo.deleteAttribute('normal')
   geo.deleteAttribute('uv')
   geo = mergeVertices(geo)
   const pos = geo.attributes.position as THREE.BufferAttribute
   const v = new THREE.Vector3()
+  const colors = isBlack ? new Float32Array(pos.count * 3) : null
+  const white = new THREE.Color(FUR).convertSRGBToLinear()
+  const black = new THREE.Color(FUR_BLACK).convertSRGBToLinear()
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i).normalize()
+    if (colors) (isBlack!(v) ? black : white).toArray(colors, i * 3)
     const n =
       Math.sin(v.x * 9 + seed) * Math.sin(v.y * 7 + seed * 1.7) * Math.sin(v.z * 8 + seed * 0.3) +
       0.5 * Math.sin(v.x * 17 + v.z * 13 + seed * 2.1)
@@ -1172,6 +1181,7 @@ function fluffy(radius: number, amp: number, seed: number) {
     if (v.y < 0) v.y *= 1 + amp * 0.5
     pos.setXYZ(i, v.x, v.y, v.z)
   }
+  if (colors) geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   geo.computeVertexNormals()
   return geo
 }
