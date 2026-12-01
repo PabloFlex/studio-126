@@ -613,6 +613,69 @@ export function photoTexture(hue: number) {
   })
 }
 
+export function rugTexture() {
+  return canvas(512, 512, (g, w, h) => {
+    const cx = w / 2
+    const cy = h / 2
+    g.fillStyle = '#efe4d6'
+    g.fillRect(0, 0, w, h)
+    // anneaux tissés : crème, terracotta, violet
+    const rings: [number, string, number][] = [
+      [246, '#d9c8b4', 10],
+      [222, '#e07a35', 9],
+      [204, '#efe4d6', 4],
+      [190, '#7b3fbf', 7],
+      [120, '#e07a35', 5],
+      [70, '#7b3fbf', 4],
+    ]
+    for (const [r, c, lw] of rings) {
+      g.strokeStyle = c
+      g.lineWidth = lw
+      g.beginPath()
+      g.arc(cx, cy, r, 0, Math.PI * 2)
+      g.stroke()
+    }
+    // losanges berbères entre les anneaux
+    g.fillStyle = '#c9a3e6'
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2
+      const x = cx + Math.cos(a) * 155
+      const y = cy + Math.sin(a) * 155
+      g.save()
+      g.translate(x, y)
+      g.rotate(a)
+      g.beginPath()
+      g.moveTo(0, -12)
+      g.lineTo(9, 0)
+      g.lineTo(0, 12)
+      g.lineTo(-9, 0)
+      g.fill()
+      g.restore()
+    }
+    // poils : un bruit doux pour l'effet moelleux
+    for (let i = 0; i < 9000; i++) {
+      const a = rand() * Math.PI * 2
+      const r = Math.sqrt(rand()) * 250
+      g.fillStyle = rand() < 0.5 ? 'rgba(255,255,255,.18)' : 'rgba(90,60,40,.08)'
+      g.fillRect(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 2, 3)
+    }
+  })
+}
+
+export function sisalTexture() {
+  const t = canvas(64, 128, (g, w, h) => {
+    g.fillStyle = '#cdb28a'
+    g.fillRect(0, 0, w, h)
+    for (let y = 0; y < h; y += 6) {
+      g.fillStyle = y % 12 ? '#b39468' : '#dcc39b'
+      g.fillRect(0, y, w, 3)
+    }
+  })
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.repeat.set(2, 6)
+  return t
+}
+
 export function bookSpineColors() {
   return ['#2a3f6b', '#e9e4dc', '#c23a2a', '#1f1f24', '#e3b13c', '#3a6b4c', '#f1e8f7', '#6b3a7a', '#2c2c38', '#d4cfc6']
 }

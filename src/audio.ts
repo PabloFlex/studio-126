@@ -307,6 +307,54 @@ export class Audio {
     src.stop(t + 0.15)
   }
 
+  /** Miaou (une voyelle filtrée qui glisse) suivi d'un petit ronron. */
+  meow() {
+    const ctx = this.ensure()
+    const t = ctx.currentTime
+    const o = ctx.createOscillator()
+    o.type = 'sawtooth'
+    o.frequency.setValueAtTime(520, t)
+    o.frequency.linearRampToValueAtTime(760, t + 0.18)
+    o.frequency.exponentialRampToValueAtTime(430, t + 0.6)
+    const formant = ctx.createBiquadFilter()
+    formant.type = 'bandpass'
+    formant.Q.value = 3
+    formant.frequency.setValueAtTime(900, t)
+    formant.frequency.linearRampToValueAtTime(1600, t + 0.2)
+    formant.frequency.linearRampToValueAtTime(800, t + 0.6)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.35, t + 0.06)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.65)
+    o.connect(formant).connect(g).connect(this.fx)
+    g.connect(this.reverb)
+    o.start(t)
+    o.stop(t + 0.7)
+    // ronron : bruit grave modulé à ~25 Hz
+    const src = ctx.createBufferSource()
+    src.buffer = this.noise
+    src.loop = true
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = 160
+    const pg = ctx.createGain()
+    pg.gain.value = 0
+    const lfo = ctx.createOscillator()
+    lfo.frequency.value = 25
+    const depth = ctx.createGain()
+    depth.gain.value = 0.25
+    lfo.connect(depth).connect(pg.gain)
+    const env = ctx.createGain()
+    env.gain.setValueAtTime(0.0001, t + 0.7)
+    env.gain.exponentialRampToValueAtTime(0.9, t + 1)
+    env.gain.exponentialRampToValueAtTime(0.0001, t + 2.6)
+    src.connect(lp).connect(pg).connect(env).connect(this.fx)
+    src.start(t + 0.7)
+    lfo.start(t + 0.7)
+    src.stop(t + 2.7)
+    lfo.stop(t + 2.7)
+  }
+
   click() {
     const ctx = this.ensure()
     this.synth(1800, ctx.currentTime, 0.03, 'square', 0.05, 4000, this.fx)

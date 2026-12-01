@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { PROJECTS, type Project } from '../data/projects'
 import { at, blob, box, cyl, mat, ownMat, plane } from './helpers'
 import * as T from './textures'
@@ -44,6 +45,7 @@ export interface Room {
   whiteboard: THREE.Object3D
   gameboy: THREE.Object3D
   plush: THREE.Object3D
+  cat: Cat
   steam: THREE.Points
   fairy: THREE.InstancedMesh
   lights: {
@@ -80,6 +82,16 @@ export function buildRoom(): Room {
   root.add(floor)
   const rug = box(3.4, 0.03, 3.6, mat('#2c2433', { rough: 1 }), 0.01)
   root.add(at(rug, 2.9, 0.015, 0.6))
+  // grand tapis rond, épais et doux, au centre de la pièce
+  {
+    const tex = T.rugTexture()
+    const top = new THREE.MeshStandardMaterial({ map: tex, roughness: 1 })
+    const side = mat('#d9c8b4', { rough: 1 })
+    const round = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.78, 0.05, 64), [side, top, side])
+    round.receiveShadow = true
+    round.position.set(-1.45, 0.025, 0.75)
+    root.add(round)
+  }
 
   // ---------- Murs ----------
   const walls: Wall[] = []
@@ -166,7 +178,7 @@ export function buildRoom(): Room {
       vinyls.push({ project: p, sleeve, cover, disc, home: new THREE.Vector3(x, y, 0.08) })
     })
 
-    hang(N, T.posterUfo(), 1.05, 1.5, -4.25, 3.2)
+    hang(N, T.posterUfo(), 1.05, 1.5, -4.3, 4.05)
     hang(N, T.posterDrums(), 0.9, 1.24, -2.95, 1.05)
     hang(N, T.posterJungle(), 0.9, 1.24, -1.75, 1.05)
     hang(N, T.posterConcert(), 0.9, 1.24, 0.35, 1.15)
@@ -781,6 +793,11 @@ export function buildRoom(): Room {
   }
 
   // =====================================================================
+  // L'arbre à chat et Moustache (coin nord-ouest)
+  // =====================================================================
+  const cat = buildCatTree(root)
+
+  // =====================================================================
   // L'ovni, dehors
   // =====================================================================
   const ufo = new THREE.Group()
@@ -874,6 +891,7 @@ export function buildRoom(): Room {
     whiteboard,
     gameboy: (N as THREE.Group).userData.gameboy,
     plush,
+    cat,
     steam,
     fairy,
     lights: { violet, violetPoints, amber, amberGlow, screen: screenLight, hemi, fairyGlow },
@@ -928,16 +946,232 @@ function makeGuitar(body: string, guard: string, isBass: boolean) {
     str.userData.string = true
     g.add(str)
   }
-  // pied
-  const stand = mat('#1c1922', { rough: 0.5 })
-  g.add(at(box(0.5, 0.04, 0.35, stand, 0.02), 0, 0.02, 0.05))
-  g.add(at(box(0.04, 0.6, 0.04, stand, 0.01), 0, 0.3, -0.12))
-  // la guitare repose inclinée sur son pied
+  // la guitare repose, inclinée, sur un stand en A : berceau en bas, fourche au manche
   const tilt = new THREE.Group()
-  tilt.add(...g.children.splice(0, g.children.length - 2))
-  tilt.position.set(0, 0.18, 0)
+  tilt.add(...g.children.splice(0))
+  tilt.position.set(0, 0.2, 0)
   tilt.rotation.x = -0.16
   g.add(tilt)
-  g.add(at(blob(0.8, 0.6), 0, 0, 0))
+  const metal = mat('#1c1922', { rough: 0.4, metal: 0.45 })
+  const foam = mat('#3b3445', { rough: 0.95 })
+  const yokeY = 0.76 + neckL * 0.55
+  // montant + fourche (suivent l'inclinaison)
+  tilt.add(rod(new THREE.Vector3(0, -0.12, -0.13), new THREE.Vector3(0, yokeY, -0.13), 0.016, metal))
+  tilt.add(rod(new THREE.Vector3(0, yokeY, -0.13), new THREE.Vector3(0, yokeY, -0.07), 0.016, metal))
+  const yoke = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.016, 8, 18, Math.PI), foam)
+  yoke.rotation.x = -Math.PI / 2
+  yoke.position.set(0, yokeY, -0.01)
+  tilt.add(yoke)
+  // berceau sous le corps
+  for (const x of [-0.15, 0.15]) {
+    tilt.add(rod(new THREE.Vector3(0, -0.08, -0.13), new THREE.Vector3(x, -0.03, 0.02), 0.014, metal))
+    tilt.add(rod(new THREE.Vector3(x, -0.03, 0.02), new THREE.Vector3(x, -0.03, 0.1), 0.02, foam))
+    tilt.add(rod(new THREE.Vector3(x, -0.03, 0.1), new THREE.Vector3(x, 0.05, 0.11), 0.018, foam))
+  }
+  // trois pieds au sol
+  const hub = new THREE.Vector3(0, 0.1, -0.12)
+  for (const [x, z] of [
+    [-0.3, -0.32],
+    [0.3, -0.32],
+    [0, 0.26],
+  ]) {
+    g.add(rod(hub, new THREE.Vector3(x, 0.015, z), 0.014, metal))
+    g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), foam), x, 0.015, z))
+  }
+  g.add(at(blob(0.9, 0.8), 0, 0, -0.05))
   return g
+}
+
+/** Un tube entre deux points. */
+function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, material: THREE.Material) {
+  const len = a.distanceTo(b)
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), material)
+  m.position.copy(a).add(b).multiplyScalar(0.5)
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())
+  m.castShadow = true
+  return m
+}
+
+// ---------- L'arbre à chat et Moustache ----------
+export interface Cat {
+  group: THREE.Group
+  body: THREE.Object3D
+  head: THREE.Object3D
+  tail: THREE.Object3D[]
+  ears: THREE.Object3D[]
+  eyes: THREE.Object3D[]
+}
+
+/** Couleur du pelage de Moustache (angora à poil long). */
+const FUR = '#f5efe6'
+const FUR_SHADE = '#e6dccd'
+
+function buildCatTree(root: THREE.Group): Cat {
+  const tree = new THREE.Group()
+  const plush = mat('#cdbfd8', { rough: 1 })
+  const plushDark = mat('#b3a3c2', { rough: 1 })
+  const sisal = mat('#ffffff', { map: T.sisalTexture(), rough: 1 })
+
+  tree.add(at(box(1.35, 0.12, 1.35, plush, 0.05), 0, 0.06, 0))
+  const post = (x: number, z: number, h: number) => {
+    const p = cyl(0.1, 0.1, h, sisal, 20)
+    p.position.set(x, h / 2 + 0.1, z)
+    tree.add(p)
+  }
+  post(0.35, 0.35, 1.1)
+  post(-0.38, 0.32, 1.7)
+  post(0.32, -0.38, 2.25)
+  // niche cubique avec son trou
+  tree.add(at(box(0.72, 0.62, 0.72, plush, 0.08), -0.25, 0.43, -0.25))
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.19, 24), mat('#2a2032', { rough: 1 }))
+  hole.position.set(-0.25, 0.43, 0.115)
+  tree.add(hole)
+  // plateformes
+  tree.add(at(box(0.75, 0.08, 0.6, plushDark, 0.04), 0.35, 1.24, 0.3))
+  tree.add(at(box(0.6, 0.08, 0.6, plushDark, 0.04), -0.38, 1.84, 0.3))
+  // panier tout en haut
+  const bedY = 2.4
+  tree.add(at(cyl(0.42, 0.38, 0.1, plushDark, 32), 0.32, bedY, -0.38))
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.07, 10, 32), plush)
+  rim.rotation.x = Math.PI / 2
+  rim.position.set(0.32, bedY + 0.07, -0.38)
+  rim.castShadow = true
+  tree.add(rim)
+  // pompon qui pend
+  const string = cyl(0.004, 0.004, 0.45, mat('#e8e2ea'), 4)
+  string.position.set(0.55, 0.97, 0.45)
+  tree.add(string)
+  tree.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), mat('#e07a35', { rough: 1 })), 0.55, 0.72, 0.45))
+  tree.add(at(blob(1.9, 1.9), 0, 0, 0))
+
+  // ----- Moustache -----
+  const fur = mat(FUR, { rough: 1 })
+  const furShade = mat(FUR_SHADE, { rough: 1 })
+  const cat = new THREE.Group()
+  cat.userData = { kind: 'cat' }
+  const body = new THREE.Group()
+  // un seul volume de poil long, bosselé et doux, plutôt que des boules
+  const torso = new THREE.Mesh(fluffy(0.3, 0.09, 1), fur)
+  torso.scale.set(1, 0.92, 1.12)
+  torso.position.set(0, 0.25, -0.04)
+  body.add(torso)
+  // jabot de lion sur le poitrail
+  const bib = new THREE.Mesh(fluffy(0.19, 0.12, 2), fur)
+  bib.scale.set(1.15, 0.9, 0.8)
+  bib.position.set(0, 0.36, 0.15)
+  body.add(bib)
+  // pattes avant
+  for (const x of [-0.08, 0.08]) {
+    const leg = cyl(0.05, 0.055, 0.22, fur, 10)
+    leg.position.set(x, 0.1, 0.16)
+    body.add(leg)
+    body.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), fur), x, 0.02, 0.2))
+  }
+  cat.add(body)
+
+  // tête
+  const head = new THREE.Group()
+  const skull = new THREE.Mesh(fluffy(0.16, 0.05, 3), fur)
+  skull.scale.set(1.12, 0.95, 1)
+  head.add(skull)
+  for (const [x, y, z, s] of [
+    [-0.12, -0.03, 0.04, 0.07],
+    [0.12, -0.03, 0.04, 0.07],
+    [0, -0.08, 0.1, 0.06],
+  ] as const) {
+    const t = new THREE.Mesh(fluffy(1, 0.15, x * 40 + 5), fur) // joues touffues
+    t.scale.setScalar(s * 1.2)
+    t.position.set(x, y, z)
+    head.add(t)
+  }
+  const ears: THREE.Object3D[] = []
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Group()
+    ear.add(at(new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.13, 12), fur), 0, 0.06, 0))
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.09, 10), mat('#f2b8c0', { rough: 1 }))
+    inner.position.set(0, 0.05, 0.018)
+    ear.add(inner)
+    // plumets au bout des oreilles
+    ear.add(at(cyl(0.004, 0.008, 0.06, fur, 4), 0, 0.15, 0))
+    ear.position.set(side * 0.095, 0.11, -0.01)
+    ear.rotation.z = -side * 0.28
+    head.add(ear)
+    ears.push(ear)
+  }
+  const eyes: THREE.Object3D[] = []
+  for (const side of [-1, 1]) {
+    // les yeux brillent un peu dans la nuit
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), mat('#d8e86a', { emissive: '#b6d33a', emissiveIntensity: 1.4, rough: 0.2 }))
+    eye.scale.set(1, 1, 0.5)
+    eye.position.set(side * 0.06, 0.02, 0.135)
+    head.add(eye)
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), mat('#111'))
+    pupil.scale.set(0.3, 0.9, 0.3)
+    pupil.position.set(side * 0.06, 0.02, 0.15)
+    head.add(pupil)
+    eyes.push(eye, pupil)
+  }
+  head.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), mat('#e8909a')), 0, -0.035, 0.16))
+  // les moustaches de Moustache
+  const whisker = mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.3 })
+  for (const side of [-1, 1])
+    for (let k = 0; k < 3; k++)
+      head.add(
+        rod(new THREE.Vector3(side * 0.04, -0.045, 0.15), new THREE.Vector3(side * 0.24, -0.02 - k * 0.035, 0.12 - k * 0.01), 0.0025, whisker),
+      )
+  head.position.set(0, 0.6, 0.1)
+  cat.add(head)
+
+  // queue en panache, qui pend du panier
+  const tail: THREE.Object3D[] = []
+  let parent: THREE.Object3D = cat
+  const base = new THREE.Group()
+  base.position.set(0.05, 0.12, -0.3)
+  base.rotation.x = -1.9
+  cat.add(base)
+  parent = base
+  for (let i = 0; i < 8; i++) {
+    const seg = new THREE.Group()
+    seg.position.y = i === 0 ? 0 : 0.085
+    const puff = new THREE.Mesh(fluffy(1, 0.18, 10 + i), i % 2 ? fur : furShade)
+    puff.scale.set(0.075 + i * 0.007, 0.09 + i * 0.006, 0.075 + i * 0.007)
+    puff.position.y = 0.04
+    seg.add(puff)
+    seg.rotation.x = -0.18
+    parent.add(seg)
+    tail.push(seg)
+    parent = seg
+  }
+
+  cat.position.set(0.32, bedY + 0.05, -0.38)
+  cat.rotation.y = 0.15
+  cat.traverse((o) => (o.castShadow = true))
+  tree.add(cat)
+
+  tree.position.set(-4.05, 0, -4.05)
+  root.add(tree)
+  return { group: cat, body, head, tail, ears, eyes }
+}
+
+/** Sphère « poil long » : surface bosselée, mèches qui tombent vers le bas, ombrage lisse. */
+function fluffy(radius: number, amp: number, seed: number) {
+  let geo: THREE.BufferGeometry = new THREE.IcosahedronGeometry(radius, 4)
+  geo.deleteAttribute('normal')
+  geo.deleteAttribute('uv')
+  geo = mergeVertices(geo)
+  const pos = geo.attributes.position as THREE.BufferAttribute
+  const v = new THREE.Vector3()
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).normalize()
+    const n =
+      Math.sin(v.x * 9 + seed) * Math.sin(v.y * 7 + seed * 1.7) * Math.sin(v.z * 8 + seed * 0.3) +
+      0.5 * Math.sin(v.x * 17 + v.z * 13 + seed * 2.1)
+    // les mèches pendent : plus de volume sur le bas et les côtés
+    const droop = 1 + amp * 0.6 * Math.max(0, -v.y) + amp * 0.3 * (1 - Math.abs(v.y))
+    v.multiplyScalar(radius * (1 + amp * n) * droop)
+    if (v.y < 0) v.y *= 1 + amp * 0.5
+    pos.setXYZ(i, v.x, v.y, v.z)
+  }
+  geo.computeVertexNormals()
+  return geo
 }

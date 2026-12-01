@@ -267,6 +267,17 @@ let ufoNext = 30
 let ufoT = 0
 let ufoSeen = 0
 let gyroAsked = false
+// Moustache
+const CAT_LINES = [
+  'Moustache ne se lève pas pour moins qu’une croquette.',
+  'Moustache supervise le code. Il valide en silence.',
+  'Ronron à 25 Hz. Moustache est d’accord avec ce commit.',
+  'Moustache te tolère. C’est déjà beaucoup.',
+]
+let catClicks = 0
+let catMood = 0
+let catBlink = 3
+let catEar = 5
 
 function labelFor(h: Hit): string {
   switch (h.kind) {
@@ -294,6 +305,8 @@ function labelFor(h: Hit): string {
       return '?!'
     case 'plush':
       return '…'
+    case 'cat':
+      return 'Moustache · angora, ne pas déranger'
     default:
       return ''
   }
@@ -380,6 +393,15 @@ function wire(s: Stage, room: Room) {
       case 'plush':
         tween(0.5, (k) => room.plush.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.25), ease.out)
         break
+      case 'cat': {
+        audio.meow()
+        catMood = 1.2
+        const head = room.cat.head
+        const r0 = head.rotation.z
+        tween(0.6, (k) => (head.rotation.z = r0 + Math.sin(k * Math.PI) * 0.35), ease.out)
+        toast(CAT_LINES[catClicks++ % CAT_LINES.length], 2600)
+        break
+      }
     }
   }
 
@@ -458,6 +480,24 @@ function wire(s: Stage, room: Room) {
     // disque qui tourne
     if (playing !== null && !busy) room.vinyls[playing].disc.rotation.y -= dt * 3.5
     if (playing !== null) room.turntable.platter.rotation.y -= dt * 3.5
+
+    // Moustache respire, balance sa queue, cligne des yeux, bouge une oreille
+    {
+      const c = room.cat
+      c.body.scale.y = 1 + Math.sin(t * 1.6) * 0.018
+      catMood = Math.max(0, catMood - dt)
+      const amp = 0.1 + catMood * 0.25
+      c.tail.forEach((seg, i) => (seg.rotation.z = Math.sin(t * (1.1 + catMood * 3) - i * 0.55) * amp))
+      c.head.rotation.y = Math.sin(t * 0.23) * 0.35
+      catBlink -= dt
+      const closed = catBlink < 0.12
+      for (const e of c.eyes) e.scale.y = closed ? 0.1 : e.userData.sy ?? (e.userData.sy = e.scale.y)
+      if (catBlink < 0) catBlink = 3 + Math.random() * 4
+      catEar -= dt
+      const twitch = catEar < 0.15 ? Math.sin((catEar / 0.15) * Math.PI) * 0.4 : 0
+      c.ears[1].rotation.x = twitch
+      if (catEar < 0) catEar = 4 + Math.random() * 7
+    }
 
     // ressorts (cymbales, guitares)
     for (const [o, w] of wobble) {
