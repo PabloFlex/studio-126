@@ -2,7 +2,7 @@ import './style.css'
 import * as THREE from 'three'
 import { CONTACT, type Project } from './data/projects'
 import { Audio, type DrumHit } from './audio'
-import { buildRoom, type Room, type DrumId } from './scene/room'
+import { buildRoom, S, type Room, type DrumId } from './scene/room'
 import { Stage, type Hit } from './scene/stage'
 import { drawCodeScreen, drawDawScreen, drawProjectScreen } from './scene/textures'
 import { ease, lerp, tween, wait } from './scene/helpers'
@@ -521,7 +521,7 @@ function wire(s: Stage, room: Room) {
       }
       if (ufoState === 'flying') {
         ufoT += dt / 9
-        room.ufo.position.set(6.2, 3.55 + Math.sin(ufoT * 30) * 0.08, lerp(-9, 9, ufoT))
+        room.ufo.position.set(S + 1.2, 3.55 + Math.sin(ufoT * 30) * 0.08, lerp(-8, 8, ufoT))
         room.ufo.rotation.y += dt * 2
         if (ufoT >= 1) {
           room.ufo.visible = false
@@ -536,7 +536,7 @@ function wire(s: Stage, room: Room) {
           room.ufo.visible = false
           ufoState = 'idle'
           ufoNext = 45 + Math.random() * 45
-          room.ufo.position.set(6.2, 3.55, -9)
+          room.ufo.position.set(S + 1.2, 3.55, -8)
         }
       }
     }

@@ -783,6 +783,140 @@ export function macScreenTexture() {
   })
 }
 
+/** Écran de code du bureau de dev : un éditeur, l'arbre des fichiers, un composant d'app mobile. */
+export function devCodeTexture() {
+  return canvas(640, 380, (g, w, h) => {
+    g.fillStyle = '#16121d'
+    g.fillRect(0, 0, w, h)
+    g.fillStyle = '#1e1828'
+    g.fillRect(0, 0, 150, h)
+    g.fillStyle = '#211a2b'
+    g.fillRect(150, 0, w - 150, 28)
+    g.fillStyle = '#2b2238'
+    g.fillRect(150, 0, 170, 28)
+    g.font = '13px "IBM Plex Mono"'
+    g.fillStyle = '#f1e8f7'
+    g.fillText('TrackList.tsx', 166, 19)
+    g.fillStyle = '#6b5a78'
+    g.fillText('Player.tsx', 340, 19)
+    const tree = ['▾ app', '  ▾ screens', '    Home.tsx', '    TrackList.tsx', '    Player.tsx', '  ▾ components', '    Vinyl.tsx', '    Cover.tsx', '  store.ts', '▸ ios', '▸ android', '  package.json']
+    tree.forEach((t, i) => {
+      g.fillStyle = t.includes('TrackList') ? '#e07a35' : '#9d8fae'
+      g.fillText(t, 10, 26 + i * 22)
+    })
+    const L: [string, string][][] = [
+      [['import ', '#c792ea'], ['{ FlatList } ', '#f1e8f7'], ['from ', '#c792ea'], ["'react-native'", '#c3e88d']],
+      [['import ', '#c792ea'], ['{ useStudio } ', '#f1e8f7'], ['from ', '#c792ea'], ["'../store'", '#c3e88d']],
+      [['', '']],
+      [['export function ', '#c792ea'], ['TrackList', '#ffcb6b'], ['() {', '#89ddff']],
+      [['  const ', '#c792ea'], ['tracks', '#f1e8f7'], [' = ', '#89ddff'], ['useStudio', '#82aaff'], ['(s => s.tracks)', '#f1e8f7']],
+      [['  return ', '#c792ea'], ['(', '#89ddff']],
+      [['    <', '#89ddff'], ['FlatList', '#ffcb6b']],
+      [['      data', '#c792ea'], ['={tracks}', '#f1e8f7']],
+      [['      renderItem', '#c792ea'], ['={({ item }) =>', '#f1e8f7']],
+      [['        <', '#89ddff'], ['Vinyl ', '#ffcb6b'], ['track', '#c792ea'], ['={item} />', '#f1e8f7']],
+      [['      }', '#f1e8f7']],
+      [['    />', '#89ddff']],
+      [['  )', '#89ddff']],
+      [['}', '#89ddff']],
+    ]
+    g.font = '14px "IBM Plex Mono"'
+    L.forEach((line, i) => {
+      const y = 54 + i * 22
+      g.fillStyle = '#4b3f5a'
+      g.fillText(String(i + 1).padStart(2, ' '), 160, y)
+      let x = 192
+      for (const [t, c] of line) {
+        g.fillStyle = c || '#fff'
+        g.fillText(t, x, y)
+        x += g.measureText(t).width
+      }
+    })
+    g.fillStyle = '#3ee6e0'
+    g.fillRect(192 + 9 * 8.4, 54 + 13 * 22 - 14, 8, 17)
+  })
+}
+
+/** Écran des simulateurs : deux téléphones côte à côte qui font tourner l'app. */
+export function simulatorTexture() {
+  return canvas(640, 380, (g, w, h) => {
+    const grd = g.createLinearGradient(0, 0, w, h)
+    grd.addColorStop(0, '#2a1f3a')
+    grd.addColorStop(1, '#14101c')
+    g.fillStyle = grd
+    g.fillRect(0, 0, w, h)
+    const phone = (x: number, label: string, screen: (sx: number, sy: number, sw: number, sh: number) => void) => {
+      const pw = 150
+      const ph = 310
+      const py = 40
+      g.fillStyle = '#9d8fae'
+      g.font = '11px "IBM Plex Mono"'
+      g.textAlign = 'center'
+      g.fillText(label, x + pw / 2, 26)
+      g.textAlign = 'left'
+      g.fillStyle = '#0d0b10'
+      g.beginPath()
+      g.roundRect(x, py, pw, ph, 26)
+      g.fill()
+      const sx = x + 7
+      const sy = py + 7
+      const sw = pw - 14
+      const sh = ph - 14
+      g.save()
+      g.beginPath()
+      g.roundRect(sx, sy, sw, sh, 20)
+      g.clip()
+      screen(sx, sy, sw, sh)
+      g.restore()
+      g.fillStyle = '#0d0b10'
+      g.beginPath()
+      g.roundRect(x + pw / 2 - 22, py + 12, 44, 12, 6)
+      g.fill()
+    }
+    // 1. la tracklist de l'app
+    phone(110, 'iPhone 16 Pro — iOS 18', (sx, sy, sw, sh) => {
+      g.fillStyle = '#17111f'
+      g.fillRect(sx, sy, sw, sh)
+      g.fillStyle = '#f1e8f7'
+      g.font = 'italic 20px "Instrument Serif"'
+      g.fillText('Studio 126', sx + 12, sy + 52)
+      const cols = ['#8a1c22', '#e07a35', '#e9b949', '#111770', '#c28de2']
+      cols.forEach((c, i) => {
+        const y = sy + 70 + i * 42
+        g.fillStyle = c
+        g.fillRect(sx + 12, y, 30, 30)
+        g.fillStyle = '#f1e8f7'
+        g.fillRect(sx + 50, y + 6, 60, 5)
+        g.fillStyle = '#6b5a78'
+        g.fillRect(sx + 50, y + 18, 40, 4)
+      })
+    })
+    // 2. une fiche projet, le disque qui tourne
+    phone(380, 'iPhone 16 — iOS 18', (sx, sy, sw, sh) => {
+      g.fillStyle = '#f6f0e6'
+      g.fillRect(sx, sy, sw, sh)
+      g.fillStyle = '#1a1614'
+      g.beginPath()
+      g.arc(sx + sw / 2, sy + 110, 50, 0, Math.PI * 2)
+      g.fill()
+      g.fillStyle = '#e07a35'
+      g.beginPath()
+      g.arc(sx + sw / 2, sy + 110, 16, 0, Math.PI * 2)
+      g.fill()
+      g.fillStyle = '#2b211a'
+      g.font = '18px "Instrument Serif"'
+      g.fillText('Olivier Ometz', sx + 18, sy + 196)
+      g.fillStyle = '#74604f'
+      g.fillRect(sx + 18, sy + 208, 90, 4)
+      g.fillRect(sx + 18, sy + 218, 70, 4)
+      g.fillStyle = '#e07a35'
+      g.beginPath()
+      g.roundRect(sx + 18, sy + 240, sw - 36, 26, 13)
+      g.fill()
+    })
+  })
+}
+
 export function bookSpineColors() {
   return ['#2a3f6b', '#e9e4dc', '#c23a2a', '#1f1f24', '#e3b13c', '#3a6b4c', '#f1e8f7', '#6b3a7a', '#2c2c38', '#d4cfc6']
 }

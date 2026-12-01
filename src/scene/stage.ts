@@ -34,7 +34,7 @@ export class Stage {
   zoom = this.homeZoom
   zoomTarget = this.homeZoom
   velocity = 0
-  frustum = 15
+  frustum = 12.5
   autoSpin = 0
   /** Décalage de cadrage en pixels (quand un panneau couvre une partie de l'écran). */
   shift = { x: 0, y: 0 }
@@ -78,7 +78,7 @@ export class Stage {
     this.composer.addPass(this.bloom)
     this.composer.addPass(new OutputPass())
 
-    if (mobile) this.frustum = 17
+    if (mobile) this.frustum = 14
     this.resize()
     addEventListener('resize', () => this.resize())
     this.bindPointer()
@@ -89,7 +89,7 @@ export class Stage {
     const h = innerHeight
     const aspect = w / h
     // sur écran étroit, on cadre par la largeur pour garder toute la pièce
-    const f = aspect < 1 ? 16.5 / aspect : this.frustum
+    const f = aspect < 1 ? 13.5 / aspect : this.frustum
     this.camera.left = (-f * aspect) / 2
     this.camera.right = (f * aspect) / 2
     this.camera.top = f / 2

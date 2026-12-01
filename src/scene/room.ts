@@ -8,7 +8,7 @@ import * as T from './textures'
 // La pièce du Studio 126, mur par mur (voir le skill directeur-artistique, la-piece.md).
 // Repère : sol en y = 0, pièce de 10 × 10, murs N (z−), S (z+), E (x+), W (x−).
 
-export const S = 5 // demi-taille de la pièce
+export const S = 4 // demi-taille de la pièce (8 × 8 : la vraie pièce est petite)
 export const H = 5.2 // hauteur des murs
 const TH = 0.2 // épaisseur des murs
 
@@ -79,16 +79,16 @@ export function buildRoom(): Room {
   floor.position.y = -0.15
   floor.castShadow = false
   root.add(floor)
-  const rug = box(3.6, 0.03, 3.4, mat('#2c2433', { rough: 1 }), 0.01)
-  root.add(at(rug, 1.0, 0.015, -3.1))
+  const rug = box(3.4, 0.03, 2.6, mat('#2c2433', { rough: 1 }), 0.01)
+  root.add(at(rug, 0.6, 0.015, -2.65))
   // grand tapis rond, épais et doux, au centre de la pièce
   {
     const tex = T.rugTexture()
     const top = new THREE.MeshStandardMaterial({ map: tex, roughness: 1 })
     const side = mat('#d9c8b4', { rough: 1 })
-    const round = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.78, 0.05, 64), [side, top, side])
+    const round = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.48, 0.05, 64), [side, top, side])
     round.receiveShadow = true
-    round.position.set(-1.45, 0.025, 0.75)
+    round.position.set(-1.0, 0.025, 0.35)
     root.add(round)
   }
 
@@ -152,10 +152,10 @@ export function buildRoom(): Room {
   // =====================================================================
   const vinyls: Vinyl[] = []
   {
-    const cols = [-2.9, -1.6, -0.3]
+    const cols = [-2.3, -1.0, 0.3]
     const rows = [3.85, 2.5]
     const plexi = mat('#e6f2ff', { rough: 0.1, transparent: true, opacity: 0.35 })
-    rows.forEach((y) => N.add(at(box(4.1, 0.04, 0.22, plexi, 0.01), -1.6, y - 0.56, 0.12)))
+    rows.forEach((y) => N.add(at(box(4.1, 0.04, 0.22, plexi, 0.01), -1.0, y - 0.56, 0.12)))
     const slots: (Project | null)[] = [...PROJECTS.slice(0, 6)]
     while (slots.length < 6) slots.push(null)
     slots.forEach((p, i) => {
@@ -177,11 +177,11 @@ export function buildRoom(): Room {
       vinyls.push({ project: p, sleeve, cover, disc, home: new THREE.Vector3(x, y, 0.08) })
     })
 
-    hang(N, T.posterUfo(), 1.05, 1.5, -4.3, 4.05)
-    hang(N, T.posterDrums(), 0.9, 1.24, -2.95, 1.05)
-    hang(N, T.posterJungle(), 0.9, 1.24, -1.75, 1.05)
-    hang(N, T.posterConcert(), 0.9, 1.24, 0.35, 1.15)
-    hang(N, T.tapestryTexture(), 2.3, 2.7, 2.55, 3.5)
+    hang(N, T.posterUfo(), 0.8, 1.15, -3.45, 4.1)
+    hang(N, T.posterDrums(), 0.9, 1.24, -2.35, 1.05)
+    hang(N, T.posterJungle(), 0.9, 1.24, -1.15, 1.05)
+    hang(N, T.posterConcert(), 0.9, 1.24, 0.25, 1.15)
+    hang(N, T.tapestryTexture(), 2.0, 2.35, 2.15, 3.6)
 
     // casquette sur un clou
     const cap = new THREE.Group()
@@ -190,7 +190,7 @@ export function buildRoom(): Room {
     crown.rotation.x = Math.PI / 2
     cap.add(crown)
     cap.add(at(box(0.36, 0.03, 0.18, mat('#1f1a22'), 0.01), 0, -0.02, 0.1))
-    cap.position.set(1.0, 3.55, 0.14)
+    cap.position.set(3.55, 3.55, 0.14)
     N.add(cap)
 
     // étagère des Game Boy
@@ -227,7 +227,7 @@ export function buildRoom(): Room {
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), bulbMat)
     bulb.position.set(0.45, 1.7, 0)
     shelf.add(bulb)
-    shelf.position.set(3.65, 0, 0.42)
+    shelf.position.set(3.1, 0, 0.42)
     N.add(shelf)
     shelf.add(at(blob(1.9, 1.2), 0, 0, 0))
     ;(N as THREE.Group).userData.gameboy = gameboy
@@ -235,11 +235,11 @@ export function buildRoom(): Room {
 
   // guitares à côté de la batterie, tournées vers le bureau gaming (mur S)
   const bass = makeGuitar('#d8b27a', '#3b2a1c', true)
-  bass.position.set(-1.2, 0, -2.75)
+  bass.position.set(-1.55, 0, -2.4)
   bass.rotation.y = -0.1
   root.add(bass)
   const guitar = makeGuitar('#b1361e', '#f3eee6', false)
-  guitar.position.set(-2.05, 0, -2.65)
+  guitar.position.set(-2.25, 0, -2.3)
   guitar.rotation.y = 0.12
   root.add(guitar)
   bass.userData = { kind: 'bass' }
@@ -291,19 +291,19 @@ export function buildRoom(): Room {
     // tube néon
     const tubeMat = ownMat('#ffd9a0', { emissive: '#ffb347', emissiveIntensity: 6, rough: 0.3 })
     neonMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 2.9, 6, 16), tubeMat)
-    neonMesh.position.set(3.05, 1.85, 0.25)
+    neonMesh.position.set(2.25, 1.85, 0.25)
     neonMesh.userData = { kind: 'neon' }
     E.add(neonMesh)
-    E.add(at(cyl(0.1, 0.12, 0.12, mat(C.black), 16), 3.05, 0.06, 0.25))
+    E.add(at(cyl(0.1, 0.12, 0.12, mat(C.black), 16), 2.25, 0.06, 0.25))
     neonLight = new THREE.PointLight('#ff4a2e', 26, 9, 1.6)
-    neonLight.position.set(S - 0.5, 2.2, 3.05) // dans la pièce (pas dans le mur, pour rester allumé quand il se baisse)
+    neonLight.position.set(S - 0.5, 2.2, 2.25) // dans la pièce (pas dans le mur, pour rester allumé quand il se baisse)
     root.add(neonLight)
 
     // poster des martiens
-    hang(E, T.posterMartians(), 0.95, 1.35, 4.1, 3.4)
+    hang(E, T.posterMartians(), 0.9, 1.28, 3.25, 3.4)
 
     // le Gwenn-ha-Du, punaisé au-dessus de la platine
-    E.add(makeFlag(-3.0, 3.65))
+    E.add(makeFlag(-2.65, 3.7))
 
     // ciel de nuit derrière la fenêtre
     const sky = T.canvas(512, 256, (g, w, h) => {
@@ -335,8 +335,8 @@ export function buildRoom(): Room {
     E.add(skyMesh)
 
     // ampli
-    E.add(at(box(0.6, 0.6, 0.45, mat('#1f1a22', { rough: 0.6 }), 0.04), -1.2, 0.3, 0.3))
-    E.add(at(box(0.5, 0.4, 0.01, mat('#3a3240', { rough: 1 }), 0.005), -1.2, 0.32, 0.53))
+    E.add(at(box(0.6, 0.6, 0.45, mat('#1f1a22', { rough: 0.6 }), 0.04), 1.0, 0.3, 0.3))
+    E.add(at(box(0.5, 0.4, 0.01, mat('#3a3240', { rough: 1 }), 0.005), 1.0, 0.32, 0.53))
   }
 
   // caisson blanc + platine + clavier MIDI (contre le mur E, côté nord)
@@ -346,7 +346,7 @@ export function buildRoom(): Room {
     cabinet.add(at(box(1.05, 1.0, 1.9, white, 0.03), 0, 0.5, 0))
     for (let k = 0; k < 4; k++) cabinet.add(at(box(0.02, 0.18, 1.6, mat('#ddd5e2'), 0.005), -0.53, 0.18 + k * 0.22, 0))
     cabinet.add(at(blob(1.5, 2.3), 0, 0, 0))
-    cabinet.position.set(4.35, 0, -2.75)
+    cabinet.position.set(S - 0.65, 0, -2.2)
     root.add(cabinet)
   }
   const tt = new THREE.Group()
@@ -367,7 +367,7 @@ export function buildRoom(): Room {
     arm.position.set(0.32, 0.14, 0.36)
     arm.rotation.y = 0.5 // au repos
     tt.add(arm)
-    tt.position.set(4.35, 1.0, -3.15)
+    tt.position.set(S - 0.65, 1.0, -2.6)
     root.add(tt)
   }
   const midi = new THREE.Group()
@@ -379,7 +379,7 @@ export function buildRoom(): Room {
       midi.add(key)
     }
     for (let k = 0; k < 4; k++) midi.add(at(cyl(0.02, 0.02, 0.03, mat('#e07a35'), 10), 0.12, 0.045, -0.25 + k * 0.08))
-    midi.position.set(4.3, 1.03, -2.15)
+    midi.position.set(S - 0.7, 1.03, -1.6)
     midi.rotation.y = 0.05
     midi.userData = { kind: 'midi' }
     root.add(midi)
@@ -476,7 +476,7 @@ export function buildRoom(): Room {
       c.position.x -= 2.75
       c.position.z -= 0.6
     }
-    kit.position.set(1.0, 0, -3.1)
+    kit.position.set(0.6, 0, -2.75)
     kit.rotation.y = Math.PI / 2
     root.add(kit)
   }
@@ -491,16 +491,16 @@ export function buildRoom(): Room {
   {
     const desk = new THREE.Group()
     const white = mat(C.white, { rough: 0.5 })
-    desk.add(at(box(3.3, 0.08, 1.35, white, 0.03), 0, 1.2, 0))
-    for (const x of [-1.5, 1.5]) {
+    desk.add(at(box(2.7, 0.08, 1.3, white, 0.03), 0, 1.2, 0))
+    for (const x of [-1.25, 1.25]) {
       desk.add(at(box(0.1, 1.16, 0.1, white, 0.02), x, 0.58, 0))
       desk.add(at(box(0.12, 0.05, 1.2, white, 0.02), x, 0.03, 0))
     }
     // tapis de souris lumineux
-    desk.add(at(box(2.3, 0.02, 0.6, mat('#18141e', { rough: 0.9 }), 0.01), 0, 1.25, -0.28))
+    desk.add(at(box(2.05, 0.02, 0.58, mat('#18141e', { rough: 0.9 }), 0.01), 0, 1.25, -0.28))
     const rimMat = ownMat('#3ee6e0', { emissive: '#3ee6e0', emissiveIntensity: 2.2 })
     keyboardRgb.push(rimMat)
-    desk.add(at(box(2.32, 0.012, 0.02, rimMat, 0.004), 0, 1.255, -0.58))
+    desk.add(at(box(2.07, 0.012, 0.02, rimMat, 0.004), 0, 1.255, -0.57))
     // clavier mécanique
     desk.add(at(box(1.15, 0.06, 0.38, mat('#1b1820', { rough: 0.5 }), 0.02), -0.15, 1.29, -0.25))
     const keyGlow = ownMat('#d0ff80', { emissive: '#a6ff4d', emissiveIntensity: 0.5 })
@@ -510,8 +510,8 @@ export function buildRoom(): Room {
     // écrans
     const mkMonitor = (x: number, scr: T.Screen, ry: number) => {
       const m = new THREE.Group()
-      m.add(at(box(1.45, 0.9, 0.06, mat('#141118', { rough: 0.4 }), 0.03), 0, 0, 0))
-      const s = plane(1.37, 0.82, new THREE.MeshBasicMaterial({ map: scr.texture, toneMapped: false }))
+      m.add(at(box(1.3, 0.8, 0.06, mat('#141118', { rough: 0.4 }), 0.03), 0, 0, 0))
+      const s = plane(1.22, 0.73, new THREE.MeshBasicMaterial({ map: scr.texture, toneMapped: false }))
       s.position.z = -0.032
       s.rotation.y = Math.PI
       m.add(s)
@@ -522,31 +522,33 @@ export function buildRoom(): Room {
       desk.add(m)
       return m
     }
-    mkMonitor(0.75, code, 0.12)
-    mkMonitor(-0.75, daw, -0.12)
+    mkMonitor(0.68, code, 0.12)
+    mkMonitor(-0.68, daw, -0.12)
     // micro sur bras articulé
-    desk.add(makeMicArm())
+    const micArm = makeMicArm()
+    micArm.position.x = 0.22
+    desk.add(micArm)
     // casque posé sur le bureau
     const headphones = makeHeadphones()
-    headphones.position.set(-1.22, 1.24, -0.42)
+    headphones.position.set(-1.0, 1.24, -0.4)
     headphones.rotation.y = 0.5
     desk.add(headphones)
     // les cartes son : l'interface audio (où arrive le micro) et la petite table de mixage
     const iface = makeAudioInterface()
-    iface.position.set(-1.05, 1.24, 0.12)
+    iface.position.set(-0.95, 1.24, 0.14)
     iface.rotation.y = 0.15
     desk.add(iface)
     const mixer = makeMixer()
-    mixer.position.set(1.2, 1.24, 0.02)
+    mixer.position.set(1.0, 1.24, 0.1)
     mixer.rotation.y = -0.3
     desk.add(mixer)
-    desk.add(at(blob(3.8, 1.8), 0, -0, 0))
-    desk.position.set(-0.3, 0, 4.3)
+    desk.add(at(blob(3.2, 1.8), 0, 0, 0))
+    desk.position.set(-0.2, 0, S - 0.7)
     root.add(desk)
 
-    screenLight = new THREE.RectAreaLight('#9fd6ff', 3, 2.6, 0.9)
-    screenLight.position.set(-0.3, 2.0, 4.2)
-    screenLight.lookAt(-0.3, 1.4, 2)
+    screenLight = new THREE.RectAreaLight('#9fd6ff', 3, 2.3, 0.8)
+    screenLight.position.set(-0.2, 2.0, S - 0.8)
+    screenLight.lookAt(-0.2, 1.4, 1)
     root.add(screenLight)
 
     // chaise
@@ -575,7 +577,7 @@ export function buildRoom(): Room {
       chair.add(leg)
     }
     chair.add(at(blob(1.2, 1.2), 0, 0, 0))
-    chair.position.set(-0.25, 0, 2.95)
+    chair.position.set(-0.15, 0, S - 2.05)
     chair.rotation.y = 0.25
     root.add(chair)
 
@@ -591,7 +593,7 @@ export function buildRoom(): Room {
     peg.add(at(plane(0.3, 0.22, mat('#ffffff', { map: T.photoTexture(330) })), -0.75, 0.08, 0.04))
     peg.add(at(plane(0.34, 0.26, mat('#ffffff', { map: T.photoTexture(20) })), 0.75, 0.15, 0.04))
     peg.add(at(box(0.14, 0.2, 0.02, mat('#3a7bd5'), 0.01), 0.25, 0.05, 0.06))
-    peg.position.set(0.3, 3.55, 0.04)
+    peg.position.set(0.2, 3.55, 0.04)
     Sw.add(peg)
     const speaker = (x: number) => {
       Sw.add(at(box(0.75, 0.06, 0.45, mat('#2a2130'), 0.02), x, 2.75, 0.22))
@@ -605,8 +607,8 @@ export function buildRoom(): Room {
       tw.position.set(x, 3.25, 0.45)
       Sw.add(tw)
     }
-    speaker(2.0)
-    speaker(-1.4)
+    speaker(1.75)
+    speaker(-1.35)
     hang(Sw, T.photoTexture(200), 0.7, 0.9, -2.6, 3.5, '#111015')
     hang(Sw, T.photoTexture(180), 0.5, 0.4, -2.7, 2.2)
     hang(Sw, T.photoTexture(260), 0.5, 0.4, -3.3, 2.0)
@@ -670,45 +672,39 @@ export function buildRoom(): Room {
     const desk = new THREE.Group()
     const wood = mat(C.wood, { rough: 0.7 })
     const legM = mat('#1f1b24', { rough: 0.5, metal: 0.3 })
-    desk.add(at(box(2.9, 0.08, 1.25, wood, 0.02), 0, 1.15, 0))
-    for (const x of [-1.38, 1.38]) {
+    desk.add(at(box(2.6, 0.08, 1.25, wood, 0.02), 0, 1.15, 0))
+    for (const x of [-1.23, 1.23]) {
       desk.add(at(box(0.06, 1.12, 0.06, legM, 0.01), x, 0.56, 0.55))
       desk.add(at(box(0.06, 1.12, 0.06, legM, 0.01), x, 0.56, -0.55))
       desk.add(at(box(0.06, 0.06, 1.1, legM, 0.01), x, 0.06, 0))
     }
-    // rehausse en bois + écrans éteints
-    desk.add(at(box(1.6, 0.14, 0.4, mat(C.woodDark, { rough: 0.6 }), 0.04), 0.2, 1.26, 0.35))
-    for (const [x, ry] of [
-      [-0.45, -0.25],
-      [0.55, 0.12],
+    // réhausse en bois + deux écrans : le code, et les simulateurs de téléphone
+    desk.add(at(box(2.0, 0.14, 0.4, mat(C.woodDark, { rough: 0.6 }), 0.04), 0.0, 1.26, 0.35))
+    for (const [x, ry, tex] of [
+      [-0.47, -0.18, T.devCodeTexture()],
+      [0.5, 0.14, T.simulatorTexture()],
     ] as const) {
       const m = new THREE.Group()
-      m.add(box(1.2, 0.75, 0.05, mat('#121016', { rough: 0.25, metal: 0.2 }), 0.02))
-      m.add(at(box(0.07, 0.3, 0.05, mat('#121016'), 0.02), 0, -0.5, 0.05))
-      m.position.set(x, 1.95, 0.45)
+      m.add(box(1.0, 0.62, 0.05, mat('#121016', { rough: 0.25, metal: 0.2 }), 0.02))
+      const scr = plane(0.94, 0.56, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }))
+      scr.position.z = -0.027
+      scr.rotation.y = Math.PI
+      m.add(scr)
+      m.add(at(box(0.07, 0.3, 0.05, mat('#121016'), 0.02), 0, -0.42, 0.05))
+      m.position.set(x, 1.85, 0.42)
       m.rotation.y = ry
       desk.add(m)
     }
-    // clavier, papiers, chips
-    desk.add(at(box(0.95, 0.04, 0.32, mat('#3c3a44', { rough: 0.6 }), 0.015), 0.1, 1.21, -0.2))
-    desk.add(at(box(0.6, 0.01, 0.45, mat('#f7f3ea', { rough: 0.9 }), 0.004), -0.85, 1.195, -0.05, 0.3))
-    desk.add(at(box(0.5, 0.01, 0.4, mat('#fbf7f0', { rough: 0.9 }), 0.004), -0.75, 1.205, 0.05, -0.2))
-    desk.add(at(box(0.3, 0.05, 0.22, mat('#ff7a2e', { rough: 0.4 }), 0.02), -0.25, 1.215, 0.15, 0.4))
-    // baguettes de batterie oubliées
-    for (const dz of [0, 0.05]) {
-      const st = cyl(0.014, 0.011, 0.68, mat('#e7c98f', { rough: 0.6 }), 8)
-      st.rotation.set(0, 0, Math.PI / 2)
-      st.rotation.y = 0.4
-      st.position.set(0.55, 1.205, -0.35 + dz)
-      desk.add(st)
-    }
+    // le clavier
+    desk.add(at(box(0.95, 0.04, 0.32, mat('#3c3a44', { rough: 0.6 }), 0.015), 0.05, 1.21, -0.22))
+    desk.add(at(box(0.1, 0.035, 0.16, mat('#3c3a44', { rough: 0.5 }), 0.03), 0.68, 1.21, -0.22))
     // le Mac sur son support, et les trois téléphones de test
     const mac = makeMacOnStand()
-    mac.position.set(1.12, 1.19, -0.05)
+    mac.position.set(0.95, 1.19, -0.12)
     mac.rotation.y = -0.25
     desk.add(mac)
     const phones = makePhoneStand()
-    phones.position.set(-0.7, 1.19, 0.2)
+    phones.position.set(-0.78, 1.19, -0.08)
     phones.rotation.y = 0.12
     desk.add(phones)
 
@@ -738,7 +734,7 @@ export function buildRoom(): Room {
       chain.rotation.set(0.3, 0.2, Math.PI + c * 0.3)
       lampMesh.add(chain)
     }
-    lampMesh.position.set(-1.05, 1.19, 0.3)
+    lampMesh.position.set(-1.0, 1.19, 0.35)
     lampMesh.rotation.y = 0.3
     lampMesh.userData = { kind: 'lamp' }
     desk.add(lampMesh)
@@ -754,22 +750,22 @@ export function buildRoom(): Room {
     plush.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), mat('#e8642c', { rough: 0.95 })), 0, 0.2, 0))
     plush.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), mat('#f3d1b5', { rough: 0.95 })), 0, 0.2, -0.04))
     for (const x of [-0.04, 0.04]) plush.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), mat('#111')), x, 0.22, -0.145))
-    plush.position.set(-0.3, 2.47, 0.42)
+    plush.position.set(-0.35, 2.33, 0.42)
     plush.userData = { kind: 'plush' }
     plush.traverse((o) => (o.castShadow = true))
     desk.add(plush)
 
-    desk.add(at(blob(3.4, 1.7), 0, 0, 0))
-    desk.position.set(-4.25, 0, -0.35)
+    desk.add(at(blob(3.0, 1.7), 0, 0, 0))
+    desk.position.set(-S + 0.75, 0, -0.2)
     desk.rotation.y = -Math.PI / 2
     root.add(desk)
 
     // tableau blanc = le contact
-    whiteboard = hang(W, T.whiteboardTexture(), 2.5, 1.56, 0.35, 3.35)
+    whiteboard = hang(W, T.whiteboardTexture(), 2.4, 1.5, 0.2, 3.35)
     whiteboard.userData = { kind: 'whiteboard' }
-    hang(W, T.photoTexture(30), 0.42, 0.55, -1.25, 3.85, '#3a2a1e')
-    hang(W, T.photoTexture(300), 0.42, 0.55, -1.25, 3.05, '#3a2a1e')
-    hang(W, T.crossingSignTexture(), 0.85, 0.85, 3.4, 4.15)
+    hang(W, T.photoTexture(30), 0.42, 0.55, -1.4, 3.85, '#3a2a1e')
+    hang(W, T.photoTexture(300), 0.42, 0.55, -1.4, 3.05, '#3a2a1e')
+    hang(W, T.crossingSignTexture(), 0.8, 0.8, 3.0, 4.15)
   }
 
   // =====================================================================
@@ -797,7 +793,7 @@ export function buildRoom(): Room {
       l.position.set(Math.cos(a) * 0.5, -0.02, Math.sin(a) * 0.5)
       ufo.add(l)
     }
-    ufo.position.set(6.2, 3.6, -9)
+    ufo.position.set(S + 1.2, 3.6, -8)
     ufo.visible = false
     ufo.userData = { kind: 'ufo' }
     root.add(ufo)
@@ -808,7 +804,7 @@ export function buildRoom(): Room {
   // =====================================================================
   const hemi = new THREE.HemisphereLight('#8a62b8', '#1d1326', 0.9)
   root.add(hemi)
-  const violet = new THREE.RectAreaLight('#9b5cff', 2.2, 10, 10)
+  const violet = new THREE.RectAreaLight('#9b5cff', 2.2, 2 * S, 2 * S)
   violet.position.set(0, 6.5, 0)
   violet.lookAt(0, 0, 0)
   root.add(violet)
@@ -816,24 +812,24 @@ export function buildRoom(): Room {
     new THREE.PointLight('#a060ff', 22, 11, 1.4),
     new THREE.PointLight('#a060ff', 18, 11, 1.4),
   ]
-  violetPoints[0].position.set(-3.2, 4.6, -3.6)
-  violetPoints[1].position.set(-2.2, 4.4, 3.8)
+  violetPoints[0].position.set(-2.6, 4.6, -2.9)
+  violetPoints[1].position.set(-1.8, 4.4, 3.0)
   root.add(...violetPoints)
 
   const amber = new THREE.SpotLight('#ffa63a', 34, 9, 0.62, 0.6, 1.4)
-  amber.position.set(-2.4, 5.2, 2.85)
-  amber.target.position.set(-4.9, 2.6, 2.85)
+  amber.position.set(-1.6, 5.2, 2.85)
+  amber.target.position.set(-S + 0.1, 2.6, 2.85)
   amber.castShadow = true
   amber.shadow.mapSize.set(1024, 1024)
   amber.shadow.bias = -0.0008
   amber.shadow.radius = 5
   root.add(amber, amber.target)
   const amberGlow = new THREE.PointLight('#ff9a2e', 7, 3.5, 1.6)
-  amberGlow.position.set(-4.6, 3.75, 2.85)
+  amberGlow.position.set(-S + 0.4, 3.75, 2.85)
   root.add(amberGlow)
 
   const fairyGlow = new THREE.PointLight('#ffcf7a', 6, 5, 1.6)
-  fairyGlow.position.set(4.4, 4.2, 0)
+  fairyGlow.position.set(S - 0.6, 4.2, 0)
   root.add(fairyGlow)
 
   // guirlande instanciée
@@ -1133,7 +1129,7 @@ function buildCatTree(root: THREE.Group): Cat {
   tree.add(cat)
 
   // contre le mur W, au nord du bureau en bois : il ne cache aucune pochette depuis la vue d'accueil
-  tree.position.set(-4.3, 0, -2.75)
+  tree.position.set(-S + 0.7, 0, -2.75)
   root.add(tree)
   return { group: cat, body, head, tail, ears, eyes }
 }
