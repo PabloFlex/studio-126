@@ -294,6 +294,9 @@ let gyroAsked = false
 let catMood = 0
 let catBlink = 3
 let catEar = 5
+// inclinaison de tête au clic : un ressort autour de la position de repos (jamais de dérive)
+const catTilt = { a: 0, v: 0 }
+let catFocus: { target: THREE.Vector3; az: number; el: number; zoom: number } | null = null
 
 function labelFor(h: Hit): string {
   switch (h.kind) {
@@ -353,6 +356,8 @@ function wire(s: Stage, room: Room) {
 
   s.onClick = (h) => {
     askGyro()
+    // en focus sur Moustache, un clic ailleurs ramène la caméra
+    if (catFocus && h?.kind !== 'cat') unfocusCat(s)
     if (!h) return
     ui.tooltip.classList.remove('on')
     switch (h.kind) {
@@ -411,10 +416,10 @@ function wire(s: Stage, room: Room) {
         break
       case 'cat': {
         audio.meow()
-        catMood = 1.2
-        const head = room.cat.head
-        const r0 = head.rotation.z
-        tween(0.6, (k) => (head.rotation.z = r0 + Math.sin(k * Math.PI) * 0.35), ease.out)
+        catMood = 1.4
+        catTilt.v += 4.5 // la tête se penche, puis revient d'elle-même
+        catBlink = 0.11 // un clignement tout doux, signe de confiance
+        focusCat(s)
         toast(st().petCat(), 2600)
         break
       }
@@ -424,7 +429,10 @@ function wire(s: Stage, room: Room) {
   addEventListener('keydown', (e) => {
     if (body.classList.contains('intro') || st().light) return
     if ((e.target as HTMLElement).closest('a,button,input,textarea')) return
-    if (e.code === 'Escape') return closePanels()
+    if (e.code === 'Escape') {
+      if (catFocus && stage) unfocusCat(stage)
+      return closePanels()
+    }
     if (st().panel === 'project') return // pochette ouverte : pas de batterie au clavier
     const d = DRUM_KEYS[e.code]
     if (d && !e.repeat) {
@@ -494,21 +502,32 @@ function wire(s: Stage, room: Room) {
     if (playing !== null && !busy) room.vinyls[playing].disc.rotation.y -= dt * 3.5
     if (playing !== null) room.turntable.platter.rotation.y -= dt * 3.5
 
-    // Moustache respire, balance sa queue, cligne des yeux, bouge une oreille
+    // Moustache respire, balance le bout de sa queue, cligne des yeux, bouge une oreille
     {
       const c = room.cat
-      c.body.scale.y = 1 + Math.sin(t * 1.6) * 0.018
+      c.body.scale.y = 1 + Math.sin(t * 1.6) * 0.016
       catMood = Math.max(0, catMood - dt)
-      const amp = 0.1 + catMood * 0.25
-      c.tail.forEach((seg, i) => (seg.rotation.z = Math.sin(t * (1.1 + catMood * 3) - i * 0.55) * amp))
-      c.head.rotation.y = Math.sin(t * 0.23) * 0.35
+      // le bout de la queue s'agite (plus vite quand on vient de le caresser)
+      const speed = 1.2 + catMood * 3
+      c.tail.forEach((puff, i) => {
+        const k = Math.pow(i / (c.tail.length - 1), 2)
+        const base = puff.userData.base as THREE.Vector3
+        puff.position.set(base.x + Math.sin(t * speed - i * 0.6) * 0.02 * k * (1 + catMood), base.y + Math.max(0, Math.sin(t * speed * 0.7 - i * 0.5)) * 0.05 * k * (0.4 + catMood), base.z)
+      })
+      // la tête : un regard qui se promène doucement + le ressort du clic, autour de la position de repos
+      catTilt.v += (-catTilt.a * 60 - catTilt.v * 7) * dt
+      catTilt.a += catTilt.v * dt
+      const rest = c.head.userData.rest as { x: number; y: number; z: number }
+      c.head.rotation.set(rest.x + Math.sin(t * 0.31) * 0.04, rest.y + Math.sin(t * 0.23) * 0.3, rest.z + catTilt.a * 0.35)
+      // clignement : les paupières descendent et remontent
       catBlink -= dt
-      const closed = catBlink < 0.12
-      for (const e of c.eyes) e.scale.y = closed ? 0.1 : e.userData.sy ?? (e.userData.sy = e.scale.y)
-      if (catBlink < 0) catBlink = 3 + Math.random() * 4
+      const blink = catBlink < 0.14 ? Math.sin((Math.max(0, catBlink) / 0.14) * Math.PI) : 0
+      for (const lid of c.lids) lid.scale.y = 0.15 + blink * 0.95
+      if (catBlink < 0) catBlink = 2.5 + Math.random() * 4
+      // une oreille qui frémit de temps en temps
       catEar -= dt
-      const twitch = catEar < 0.15 ? Math.sin((catEar / 0.15) * Math.PI) * 0.4 : 0
-      c.ears[1].rotation.x = twitch
+      const twitch = catEar < 0.18 ? Math.sin((Math.max(0, catEar) / 0.18) * Math.PI) * 0.35 : 0
+      c.ears[1].rotation.x = -0.12 + twitch
       if (catEar < 0) catEar = 4 + Math.random() * 7
     }
 
@@ -598,8 +617,6 @@ function liftSleeve(i: number, k: number) {
   tween(0.25, (t) => (v.sleeve.position.z = lerp(from, v.home.z + k * 0.18, t)))
 }
 
-const VIEW_HOME = -Math.PI / 4
-
 function vinylForPath(room: Room, pathname: string) {
   const slug = slugFromPath(pathname)
   return slug ? room.vinyls.findIndex((v) => v.project?.slug === slug) : -1
@@ -607,77 +624,18 @@ function vinylForPath(room: Room, pathname: string) {
 
 async function playVinyl(i: number, push = true) {
   if (!stage) return
-  const room = roomRef
-  const v = room.vinyls[i]
+  const v = roomRef.vinyls[i]
   const p = v.project
   if (!p) return
   const began = st().beginPlay(i)
   if (!began) return
-  if (began.previous !== null) {
-    await closeSleeve()
-    await returnDisc(began.previous, true)
-  }
+  if (catFocus) unfocusCat(stage)
+  if (began.previous !== null) await closeSleeve(roomRef.vinyls[began.previous])
   if (push) history.pushState({}, '', `/piste/${p.slug}`)
   document.title = `${p.title} · Studio 126`
-
-  // 1. le disque sort de la pochette
-  const start = new THREE.Vector3()
-  v.sleeve.getWorldPosition(start)
-  const disc = v.disc
-  disc.position.copy(start)
-  disc.rotation.copy(v.tilt)
-  disc.scale.setScalar(1)
-  disc.visible = true
-  await tween(0.45, (k) => {
-    disc.position.copy(start).addScaledVector(v.normal, 0.05 + k * 0.1)
-    disc.position.y = start.y + k * 0.75
-    v.sleeve.position.z = lerp(v.sleeve.position.z, v.home.z + 0.18, k)
-  })
-
-  // 2. il vole jusqu'à la platine, et la caméra se tourne vers le bureau
-  const from = disc.position.clone()
-  const to = new THREE.Vector3()
-  room.turntable.platter.getWorldPosition(to)
-  to.y += 0.035
-  await tween(1.1, (k) => {
-    disc.position.lerpVectors(from, to, k)
-    disc.position.y += Math.sin(k * Math.PI) * 1.4
-    const e = 1 - ease.inOut(k)
-    disc.rotation.set(v.tilt.x * e, 0, v.tilt.z * e)
-  }, ease.inOut)
-
-  // 3. le saphir se pose
-  await tween(0.5, (k) => (room.turntable.arm.rotation.y = lerp(0.5, 0.02, k)))
-  audio.needle()
-  if (touch && 'vibrate' in navigator) navigator.vibrate([10, 40, 10])
-  audio.jingle(p.jingle.wave, p.jingle.notes)
-  st().landed()
-  // 4. la pochette sort du mur et s'ouvre : aperçu du site, notes de pochette, bouton
+  // la pochette se décroche du mur, vient au centre, le disque sort, elle s'ouvre
   await openSleeve(p, v)
-}
-
-async function returnDisc(i: number, quick = false) {
-  const room = roomRef
-  const v = room.vinyls[i]
-  const disc = v.disc
-  await tween(quick ? 0.2 : 0.35, (k) => (room.turntable.arm.rotation.y = lerp(0.02, 0.5, k)))
-  const from = disc.position.clone()
-  const to = new THREE.Vector3()
-  v.sleeve.getWorldPosition(to)
-  to.y += 0.75
-  const r0 = disc.rotation.y
-  await tween(quick ? 0.6 : 0.9, (k) => {
-    disc.position.lerpVectors(from, to, k)
-    disc.position.y += Math.sin(k * Math.PI) * 1.2
-    const e = ease.inOut(k)
-    disc.rotation.set(v.tilt.x * e, lerp(r0, 0, k), v.tilt.z * e)
-  }, ease.inOut)
-  const top = disc.position.y
-  await tween(0.35, (k) => {
-    disc.position.y = top - k * 0.75
-    v.sleeve.position.z = lerp(v.home.z + 0.18, v.home.z, k)
-  })
-  disc.visible = false
+  st().landed()
 }
 
 // ---------------------------------------------------------------------------
@@ -747,47 +705,88 @@ function fillSleeve(p: Project, cover: THREE.Texture) {
   ui.sleeveFrame.src = p.url
 }
 
+/**
+ * L'ouverture, d'un seul geste : la pochette se décroche du mur (passage de relais
+ * 3D → page, à la même place), vient au centre pendant que la pièce se floute,
+ * le disque sort en tournant, puis la pochette s'ouvre.
+ */
 async function openSleeve(p: Project, v: Room['vinyls'][number]) {
+  const T = reducedMotion ? 0.05 : 1
   fillSleeve(p, v.cover)
-  // départ : la pochette fermée, posée sur celle du mur
+  ui.sleeve.classList.remove('out', 'open')
+  // départ : exactement sur la pochette du mur
   ui.gatefold.style.transition = 'none'
+  v.sleeve.position.z = v.home.z
   placeOnWall(v)
   void ui.gatefold.offsetWidth
   ui.gatefold.style.transition = ''
+  ui.sleeve.classList.add('on')
+  v.sleeve.visible = false // relais : la pochette en 3D laisse sa place à celle de la page
   body.classList.add('sleeve-open')
   ui.sleeve.setAttribute('aria-hidden', 'false')
-  ui.sleeve.classList.add('on')
-  // elle vient au centre…
-  centerSleeve()
-  await wait(reducedMotion ? 0.05 : 0.7)
-  if (st().panel !== 'project') return
-  // … et s'ouvre
+  // elle vient au centre
+  requestAnimationFrame(() => centerSleeve())
+  await wait(0.75 * T)
+  // le disque sort de la pochette en tournant ; le saphir, le jingle
+  ui.sleeve.classList.add('out')
+  audio.needle()
+  audio.jingle(p.jingle.wave, p.jingle.notes)
+  if (touch && 'vibrate' in navigator) navigator.vibrate([10, 40, 10])
+  await wait(0.45 * T)
+  // elle s'ouvre
   ui.sleeve.classList.add('open')
   fitPreview()
-  await wait(reducedMotion ? 0.05 : 0.9)
+  await wait(0.95 * T)
   fitPreview()
-  if (st().panel === 'project') stage?.pause(true) // la pièce se repose derrière la pochette
+  stage?.pause(true) // la pièce se repose derrière la pochette
   ui.sleeveCta.focus({ preventScroll: true })
 }
 
-async function closeSleeve() {
+/**
+ * Le rangement, d'un seul geste : la pochette se referme pendant que le disque
+ * rentre dedans, puis elle repart vers sa place exacte sur le mur pendant que le
+ * flou se dissipe ; à l'arrivée, la pochette 3D reprend le relais.
+ */
+async function closeSleeve(v: Room['vinyls'][number] | null) {
   if (!ui.sleeve.classList.contains('on')) return
+  const T = reducedMotion ? 0.05 : 1
   stage?.pause(false)
-  const i = st().playing
-  // elle se referme…
   ui.sleeve.classList.remove('open')
-  await wait(reducedMotion ? 0.05 : 0.75)
-  // … et retourne au mur
-  if (i !== null) placeOnWall(roomRef.vinyls[i])
-  ui.sleeve.classList.remove('on')
+  ui.sleeve.classList.remove('out')
+  await wait(0.8 * T)
+  // retour au mur (la caméra n'a pas bougé : la place est la même qu'au départ)
+  if (v) placeOnWall(v)
+  ui.sleeve.classList.add('leaving') // le flou se dissipe pendant le vol
+  await wait(0.72 * T)
+  if (v) v.sleeve.visible = true
+  ui.sleeve.classList.remove('on', 'leaving')
   ui.sleeve.setAttribute('aria-hidden', 'true')
   body.classList.remove('sleeve-open')
-  await wait(reducedMotion ? 0.05 : 0.6)
   ui.sleeveFrame.src = 'about:blank'
   ui.sleeve.classList.remove('loaded')
 }
 
-const HOME_TARGET = new THREE.Vector3(0, 1.6, 0)
+// ---------------------------------------------------------------------------
+// Focus sur Moustache : la caméra vient se poser devant lui
+// ---------------------------------------------------------------------------
+function focusCat(s: Stage) {
+  if (!catFocus) catFocus = { target: s.target.clone(), az: s.azTarget, el: s.elTarget, zoom: s.zoomTarget }
+  const head = new THREE.Vector3()
+  roomRef.cat.head.getWorldPosition(head)
+  head.y -= 0.15
+  const t0 = s.target.clone()
+  s.setView(0.25, 0.22, touch ? 3.6 : 4.2)
+  tween(0.9, (k) => s.target.lerpVectors(t0, head, k), ease.inOut)
+}
+
+function unfocusCat(s: Stage) {
+  if (!catFocus) return
+  const back = catFocus
+  catFocus = null
+  const t0 = s.target.clone()
+  s.setView(back.az, back.el, back.zoom)
+  tween(0.9, (k) => s.target.lerpVectors(t0, back.target, k), ease.inOut)
+}
 
 /** Échap, « remettre le disque », retour arrière… `all` ferme aussi le disque sous le contact. */
 async function closePanels(push = true, all = false) {
@@ -799,10 +798,7 @@ async function closePanels(push = true, all = false) {
   if (i === null) return
   document.title = 'Studio 126 · Dev créatif, codé la nuit'
   if (push && location.pathname !== '/') history.pushState({}, '', '/')
-  await closeSleeve()
-  stage?.setView(VIEW_HOME, 0.62, stage.homeZoom)
-  if (stage) stage.target.copy(HOME_TARGET)
-  await returnDisc(i)
+  await closeSleeve(roomRef.vinyls[i])
   st().returned()
 }
 

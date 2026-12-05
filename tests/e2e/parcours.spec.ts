@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { PROJECTS } from '../../src/data/projects'
 import { enter, press, realErrors, settled, state, waitForPanel, waitForSleeve } from './helpers'
 
-test('un vinyle : le disque part sur la platine, la pochette s’ouvre (aperçu, description, bouton), puis on la range', async ({ page }) => {
+test('un vinyle : la pochette se décroche du mur, le disque sort, elle s’ouvre (aperçu, description, bouton), puis elle revient au mur', async ({ page }) => {
   const errors = await enter(page)
   const p = PROJECTS[1]
   await press(page, 'vinyl:1')
@@ -33,6 +33,8 @@ test('un vinyle : le disque part sur la platine, la pochette s’ouvre (aperçu,
   await settled(page)
   await expect(page.locator('#sleeve')).toHaveAttribute('aria-hidden', 'true')
   await expect(page.locator('#sleeve-frame')).toHaveAttribute('src', 'about:blank')
+  // la pochette 3D a repris sa place sur le mur (passage de relais)
+  expect(await page.evaluate(() => window.__126.room.vinyls[1].sleeve.visible)).toBe(true)
   expect(realErrors(errors)).toEqual([])
 })
 
@@ -74,11 +76,31 @@ test('allumer la lumière : la tracklist, puis retour dans la pièce', async ({ 
   await expect(page.locator('body')).not.toHaveClass(/light-on/)
 })
 
-test('Moustache répond quand on le caresse', async ({ page }) => {
+test('Moustache répond quand on le caresse, la caméra fait le focus, et sa tête ne se bloque jamais', async ({ page }) => {
   await enter(page)
   await press(page, 'cat')
   await expect.poll(async () => (await state(page)).catClicks).toBe(1)
   await expect(page.locator('#toast')).toContainText('Moustache')
+  // focus : la caméra vise Moustache
+  await expect
+    .poll(() => page.evaluate(() => {
+      const { stage, room, THREE } = window.__126
+      const head = new THREE.Vector3()
+      room.cat.head.getWorldPosition(head)
+      return stage.target.distanceTo(head)
+    }))
+    .toBeLessThan(0.4)
+  // plusieurs caresses rapides : la tête revient toujours à sa position de repos
+  for (let i = 0; i < 3; i++) {
+    await press(page, 'cat')
+    await page.waitForTimeout(120)
+  }
+  await expect
+    .poll(() => page.evaluate(() => {
+      const h = window.__126.room.cat.head
+      return Math.abs(h.rotation.z - h.userData.rest.z)
+    }), { timeout: 15_000 })
+    .toBeLessThan(0.02)
 })
 
 test.describe('ordinateur uniquement', () => {

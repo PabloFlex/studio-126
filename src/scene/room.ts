@@ -987,10 +987,13 @@ function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, material: THREE.Mate
 export interface Cat {
   group: THREE.Group
   body: THREE.Object3D
+  /** La tête : son orientation de repos est dans userData.rest (on y ajoute les mouvements, sans dériver). */
   head: THREE.Object3D
+  /** Les touffes de la queue, de la base au bout (userData.base = position de repos). */
   tail: THREE.Object3D[]
   ears: THREE.Object3D[]
-  eyes: THREE.Object3D[]
+  /** Les paupières : scale.y ≈ 0.15 ouvertes, 1 fermées. */
+  lids: THREE.Object3D[]
 }
 
 /** Pelage de Moustache : angora à poil long, noir et blanc. */
@@ -1035,119 +1038,145 @@ function buildCatTree(root: THREE.Group): Cat {
   tree.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), mat('#e07a35', { rough: 1 })), 0.55, 0.72, 0.45))
   tree.add(at(blob(1.9, 1.9), 0, 0, 0))
 
-  // ----- Moustache -----
+  // ----- Moustache : angora à poil long, « tuxedo » noir et blanc, assis dans son panier -----
   const fur = mat(FUR, { rough: 1 })
   const furBlack = mat(FUR_BLACK, { rough: 0.95 })
-  // pelage bicolore peint par sommet (noir sur le dos et le haut de la tête, blanc dessous)
+  // pelage bicolore peint par sommet
   const coat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })
   const cat = new THREE.Group()
   cat.userData = { kind: 'cat' }
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
+
   const body = new THREE.Group()
-  // un seul volume de poil long, bosselé et doux, plutôt que des boules
-  const torso = new THREE.Mesh(fluffy(0.3, 0.09, 1, (v) => v.y > 0.1 || (v.z < -0.25 && v.y > -0.45)), coat)
-  torso.scale.set(1, 0.92, 1.12)
-  torso.position.set(0, 0.25, -0.04)
+  // les cuisses, bien rondes, sous le poil
+  for (const side of [-1, 1]) {
+    const haunch = new THREE.Mesh(fluffy(0.16, 0.055, 20 + side, (v) => v.y > -0.35 && v.z < 0.55), coat)
+    haunch.scale.set(0.9, 0.95, 1.15)
+    haunch.position.set(side * 0.13, 0.15, -0.07)
+    body.add(haunch)
+  }
+  // le buste, un peu penché en arrière : dos noir, poitrail blanc
+  const torso = new THREE.Mesh(fluffy(0.2, 0.06, 1, (v) => v.z < 0.3 && !(v.y < -0.55)), coat)
+  torso.scale.set(1.0, 1.35, 0.95)
+  torso.position.set(0, 0.32, 0.0)
+  torso.rotation.x = -0.18
   body.add(torso)
-  // jabot de lion sur le poitrail
-  const bib = new THREE.Mesh(fluffy(0.19, 0.12, 2), fur)
-  bib.scale.set(1.15, 0.9, 0.8)
-  bib.position.set(0, 0.36, 0.15)
-  body.add(bib)
-  // pattes avant
-  for (const x of [-0.08, 0.08]) {
-    const leg = cyl(0.05, 0.055, 0.22, fur, 10)
-    leg.position.set(x, 0.1, 0.16)
-    body.add(leg)
-    body.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), fur), x, 0.02, 0.2))
+  // le jabot, long et blanc
+  const ruff = new THREE.Mesh(fluffy(0.15, 0.085, 2), fur)
+  ruff.scale.set(1.25, 1.2, 0.85)
+  ruff.position.set(0, 0.44, 0.13)
+  body.add(ruff)
+  // pattes avant blanches, bien posées, et leurs « chaussons »
+  for (const side of [-1, 1]) {
+    body.add(rod(V(side * 0.075, 0.36, 0.12), V(side * 0.07, 0.05, 0.19), 0.046, fur))
+    const paw = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), fur)
+    paw.scale.set(0.95, 0.55, 1.3)
+    paw.position.set(side * 0.07, 0.03, 0.22)
+    body.add(paw)
   }
   cat.add(body)
 
-  // tête
+  // la collerette de lion autour du cou
+  const mane = new THREE.Mesh(fluffy(0.17, 0.09, 4, (v) => v.z < 0.2 && v.y > -0.2), coat)
+  mane.scale.set(1.35, 0.75, 1.05)
+  mane.position.set(0, 0.6, 0.05)
+  cat.add(mane)
+
+  // la tête
   const head = new THREE.Group()
+  // masque noir sur le haut et autour des yeux, liseré blanc qui s'élargit vers le museau
   const skull = new THREE.Mesh(
-    fluffy(0.16, 0.05, 3, (v) => v.y > 0.05 && !(v.z > 0.6 && Math.abs(v.x) < 0.3 + (0.3 - v.y) * 0.4)),
+    fluffy(0.14, 0.05, 3, (v) => v.y > -0.12 && !(v.z > 0.5 && Math.abs(v.x) < 0.12 + Math.max(0, 0.3 - v.y) * 0.8)),
     coat,
   )
-  skull.scale.set(1.12, 0.95, 1)
+  skull.scale.set(1.18, 1.0, 1.0)
   head.add(skull)
-  for (const [x, y, z, s] of [
-    [-0.12, -0.03, 0.04, 0.07],
-    [0.12, -0.03, 0.04, 0.07],
-    [0, -0.08, 0.1, 0.06],
-  ] as const) {
-    const t = new THREE.Mesh(fluffy(1, 0.15, x * 40 + 5), fur) // joues touffues
-    t.scale.setScalar(s * 1.2)
-    t.position.set(x, y, z)
-    head.add(t)
+  // joues touffues (poil long) et menton blancs
+  for (const side of [-1, 1]) {
+    const cheek = new THREE.Mesh(fluffy(0.075, 0.1, 7 + side, (v) => v.y > 0.3 && v.x * side > 0.3), coat)
+    cheek.position.set(side * 0.115, -0.05, 0.03)
+    head.add(cheek)
   }
+  // le museau : deux coussinets de moustaches, le menton, la truffe rose
+  for (const side of [-1, 1]) head.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 10), fur), side * 0.032, -0.055, 0.118))
+  head.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 8), fur), 0, -0.088, 0.1))
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.017, 0.022, 3), mat('#e48c98', { rough: 0.6 }))
+  nose.rotation.set(Math.PI / 2 + 0.3, 0, Math.PI)
+  nose.position.set(0, -0.025, 0.146)
+  head.add(nose)
+  // les yeux en amande, vert-jaune, pupille fendue, reflet ; paupières noires qui clignent
+  const lids: THREE.Object3D[] = []
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Group()
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.034, 18, 12), mat('#c9d84a', { emissive: '#9db32c', emissiveIntensity: 0.45, rough: 0.15 }))
+    iris.scale.set(1.25, 0.82, 0.45)
+    eye.add(iris)
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), mat('#0b0a0d', { rough: 0.2 }))
+    pupil.scale.set(0.22, 0.78, 0.3)
+    pupil.position.z = 0.008
+    eye.add(pupil)
+    eye.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.005, 6, 4), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.6 })), side * -0.01, 0.011, 0.016))
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.037, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), furBlack)
+    lid.scale.set(1.25, 0.15, 0.6)
+    lid.position.set(0, 0.004, 0.002)
+    eye.add(lid)
+    lids.push(lid)
+    eye.position.set(side * 0.058, 0.02, 0.132)
+    eye.rotation.set(0, side * 0.32, side * -0.2) // en amande, légèrement en biais
+    head.add(eye)
+  }
+  // de grandes oreilles noires, intérieur rose et poils blancs, plumets de lynx
   const ears: THREE.Object3D[] = []
   for (const side of [-1, 1]) {
     const ear = new THREE.Group()
-    ear.add(at(new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.13, 12), furBlack), 0, 0.06, 0))
-    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.09, 10), mat('#f2b8c0', { rough: 1 }))
-    inner.position.set(0, 0.05, 0.018)
+    const outer = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.16, 14), furBlack)
+    outer.scale.z = 0.55
+    outer.position.y = 0.075
+    ear.add(outer)
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.11, 10), mat('#e9aab4', { rough: 1 }))
+    inner.scale.z = 0.4
+    inner.position.set(0, 0.06, 0.02)
     ear.add(inner)
-    // plumets au bout des oreilles
-    ear.add(at(cyl(0.004, 0.008, 0.06, furBlack, 4), 0, 0.15, 0))
-    ear.position.set(side * 0.095, 0.11, -0.01)
-    ear.rotation.z = -side * 0.28
+    for (const dx of [-0.012, 0.012]) ear.add(rod(V(dx, 0.02, 0.03), V(dx * 2.5, 0.1, 0.034), 0.004, fur))
+    ear.add(rod(V(0, 0.15, 0), V(side * 0.012, 0.215, -0.005), 0.005, furBlack))
+    ear.position.set(side * 0.088, 0.1, -0.015)
+    ear.rotation.set(-0.12, side * -0.2, side * -0.3)
     head.add(ear)
     ears.push(ear)
   }
-  const eyes: THREE.Object3D[] = []
-  for (const side of [-1, 1]) {
-    // les yeux brillent un peu dans la nuit
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), mat('#d8e86a', { emissive: '#b6d33a', emissiveIntensity: 0.7, rough: 0.2 }))
-    eye.scale.set(1, 1, 0.5)
-    eye.position.set(side * 0.06, 0.02, 0.135)
-    head.add(eye)
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), mat('#111'))
-    pupil.scale.set(0.3, 0.9, 0.3)
-    pupil.position.set(side * 0.06, 0.02, 0.15)
-    head.add(pupil)
-    eyes.push(eye, pupil)
-  }
-  head.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), mat('#e8909a')), 0, -0.035, 0.16))
-  // les moustaches de Moustache
-  const whisker = mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.3 })
+  // les moustaches de Moustache : longues, blanches, en éventail
+  const whisker = mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.25 })
   for (const side of [-1, 1])
-    for (let k = 0; k < 3; k++)
-      head.add(
-        rod(new THREE.Vector3(side * 0.04, -0.045, 0.15), new THREE.Vector3(side * 0.24, -0.02 - k * 0.035, 0.12 - k * 0.01), 0.0025, whisker),
-      )
-  head.position.set(0, 0.6, 0.1)
+    for (let k = 0; k < 4; k++)
+      head.add(rod(V(side * 0.045, -0.052 - k * 0.006, 0.13), V(side * (0.27 - k * 0.01), -0.01 - k * 0.04, 0.1 - k * 0.012), 0.0022, whisker))
+  head.position.set(0, 0.74, 0.08)
+  head.userData.rest = { x: 0.05, y: 0, z: 0 }
   cat.add(head)
 
-  // queue en panache, qui pend du panier
+  // la queue en panache, enroulée autour des pattes, sur le coussin
   const tail: THREE.Object3D[] = []
-  let parent: THREE.Object3D = cat
-  const base = new THREE.Group()
-  base.position.set(0.05, 0.12, -0.3)
-  base.rotation.x = -1.9
-  cat.add(base)
-  parent = base
-  for (let i = 0; i < 8; i++) {
-    const seg = new THREE.Group()
-    seg.position.y = i === 0 ? 0 : 0.085
-    const puff = new THREE.Mesh(fluffy(1, 0.18, 10 + i), i === 7 ? fur : furBlack)
-    puff.scale.set(0.075 + i * 0.007, 0.09 + i * 0.006, 0.075 + i * 0.007)
-    puff.position.y = 0.04
-    seg.add(puff)
-    seg.rotation.x = -0.18
-    parent.add(seg)
-    tail.push(seg)
-    parent = seg
+  const tailCurve = new THREE.CatmullRomCurve3([V(0.12, 0.1, -0.2), V(0.27, 0.07, -0.06), V(0.27, 0.06, 0.12), V(0.15, 0.06, 0.26), V(-0.02, 0.07, 0.31), V(-0.16, 0.1, 0.27)])
+  const n = 11
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1)
+    const puff = new THREE.Mesh(fluffy(1, 0.13, 30 + i), i >= n - 2 ? fur : furBlack)
+    const r = 0.06 + Math.sin(t * Math.PI * 0.85) * 0.035
+    puff.scale.set(r, r * 0.85, r)
+    puff.position.copy(tailCurve.getPoint(t))
+    puff.userData.base = puff.position.clone()
+    cat.add(puff)
+    tail.push(puff)
   }
 
   cat.position.set(0.32, bedY + 0.05, -0.38)
-  cat.rotation.y = 0.15
+  cat.rotation.y = 0.2
   cat.traverse((o) => (o.castShadow = true))
   tree.add(cat)
 
   // contre le mur W, au nord du bureau en bois : il ne cache aucune pochette depuis la vue d'accueil
   tree.position.set(-S + 0.7, 0, -2.75)
   root.add(tree)
-  return { group: cat, body, head, tail, ears, eyes }
+  return { group: cat, body, head, tail, ears, lids }
 }
 
 /** Sphère « poil long » : surface bosselée, mèches qui tombent vers le bas, ombrage lisse. */
