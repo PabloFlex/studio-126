@@ -521,7 +521,7 @@ function wire(s: Stage, room: Room) {
       }
       if (ufoState === 'flying') {
         ufoT += dt / 9
-        room.ufo.position.set(S + 1.2, 3.55 + Math.sin(ufoT * 30) * 0.08, lerp(-8, 8, ufoT))
+        room.ufo.position.set(lerp(-8, 8, ufoT), 3.55 + Math.sin(ufoT * 30) * 0.08, -S - 1.2)
         room.ufo.rotation.y += dt * 2
         if (ufoT >= 1) {
           room.ufo.visible = false
@@ -530,13 +530,13 @@ function wire(s: Stage, room: Room) {
         }
       } else if (ufoState === 'fleeing') {
         room.ufo.position.y += dt * 9
-        room.ufo.position.z += dt * 6
+        room.ufo.position.x += dt * 6
         room.ufo.rotation.y += dt * 12
         if (room.ufo.position.y > 14) {
           room.ufo.visible = false
           ufoState = 'idle'
           ufoNext = 45 + Math.random() * 45
-          room.ufo.position.set(S + 1.2, 3.55, -8)
+          room.ufo.position.set(-8, 3.55, -S - 1.2)
         }
       }
     }
@@ -612,12 +612,12 @@ async function playVinyl(i: number, push = true) {
   v.sleeve.getWorldPosition(start)
   const disc = v.disc
   disc.position.copy(start)
-  disc.rotation.set(Math.PI / 2, 0, 0)
+  disc.rotation.copy(v.tilt)
   disc.scale.setScalar(1)
   disc.visible = true
   await tween(0.45, (k) => {
+    disc.position.copy(start).addScaledVector(v.normal, 0.05 + k * 0.1)
     disc.position.y = start.y + k * 0.75
-    disc.position.z = start.z + 0.05 + k * 0.1
     v.sleeve.position.z = lerp(v.sleeve.position.z, v.home.z + 0.18, k)
   })
 
@@ -630,7 +630,8 @@ async function playVinyl(i: number, push = true) {
   await tween(1.1, (k) => {
     disc.position.lerpVectors(from, to, k)
     disc.position.y += Math.sin(k * Math.PI) * 1.4
-    disc.rotation.x = lerp(Math.PI / 2, 0, ease.inOut(k))
+    const e = 1 - ease.inOut(k)
+    disc.rotation.set(v.tilt.x * e, 0, v.tilt.z * e)
   }, ease.inOut)
 
   // 3. le saphir se pose
@@ -655,8 +656,8 @@ async function returnDisc(i: number, quick = false) {
   await tween(quick ? 0.6 : 0.9, (k) => {
     disc.position.lerpVectors(from, to, k)
     disc.position.y += Math.sin(k * Math.PI) * 1.2
-    disc.rotation.x = lerp(0, Math.PI / 2, ease.inOut(k))
-    disc.rotation.y = lerp(r0, 0, k)
+    const e = ease.inOut(k)
+    disc.rotation.set(v.tilt.x * e, lerp(r0, 0, k), v.tilt.z * e)
   }, ease.inOut)
   const top = disc.position.y
   await tween(0.35, (k) => {

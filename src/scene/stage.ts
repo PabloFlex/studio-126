@@ -234,7 +234,7 @@ export class Stage {
       for (let i = 0; i < w.group.children.length; i++) {
         const ch = w.group.children[i]
         // le mur lui-même et la plinthe restent (en muret), le reste disparaît
-        if (i < (w.id === 'E' ? 5 : 2)) continue
+        if (i < (w.id === 'N' ? 5 : 2)) continue // le mur à fenêtre a 4 pans + la plinthe
         ch.visible = showDetails
       }
     }

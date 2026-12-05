@@ -26,6 +26,10 @@ export interface Vinyl {
   cover: THREE.Texture
   disc: THREE.Group
   home: THREE.Vector3
+  /** Normale du mur vers l'intérieur de la pièce (monde) : le disque sort de la pochette dans ce sens. */
+  normal: THREE.Vector3
+  /** Orientation du disque quand il est dans sa pochette, à plat contre le mur. */
+  tilt: THREE.Euler
 }
 
 export type DrumId = 'kick' | 'snare' | 'hihat' | 'tom1' | 'tom2' | 'floortom' | 'crash' | 'ride'
@@ -110,16 +114,17 @@ export function buildRoom(): Room {
 
   const wallMat = mat(C.wall, { rough: 0.92 })
   const plinth = mat('#d9cfe0', { rough: 0.8 })
-  for (const g of [N, Sw, W]) {
+  for (const g of [E, Sw, W]) {
     const m = box(2 * S + 2 * TH, H, TH, wallMat, 0.03)
     m.position.set(0, H / 2, -TH / 2)
     m.castShadow = false
     g.add(m)
     g.add(at(box(2 * S, 0.12, 0.04, plinth, 0.01), 0, 0.06, 0.02))
   }
-  // mur E : avec l'ouverture de la fenêtre
+  // mur N : avec l'ouverture de la fenêtre, centrée au-dessus de la batterie
+  const WX = 0.6
   {
-    const win = { x0: -1.35, x1: 1.35, y0: 2.4, y1: 4.6 }
+    const win = { x0: WX - 1.35, x1: WX + 1.35, y0: 2.4, y1: 4.6 }
     const parts: [number, number, number, number][] = [
       [-S - TH, win.x0, 0, H],
       [win.x1, S + TH, 0, H],
@@ -130,9 +135,9 @@ export function buildRoom(): Room {
       const m = box(x1 - x0, y1 - y0, TH, wallMat, 0.02)
       m.position.set((x0 + x1) / 2, (y0 + y1) / 2, -TH / 2)
       m.castShadow = false
-      E.add(m)
+      N.add(m)
     }
-    E.add(at(box(2 * S, 0.12, 0.04, plinth, 0.01), 0, 0.06, 0.02))
+    N.add(at(box(2 * S, 0.12, 0.04, plinth, 0.01), 0, 0.06, 0.02))
   }
 
   // Petit utilitaire : une image accrochée au mur
@@ -148,14 +153,15 @@ export function buildRoom(): Room {
   }
 
   // =====================================================================
-  // MUR N · le mur aux vinyles
+  // MUR E · le mur aux vinyles (à gauche du bureau gaming ; x local → z monde)
+  // vinyles et posters côté nord, tenture zodiaque et étagère des consoles côté bureau
   // =====================================================================
   const vinyls: Vinyl[] = []
   {
     const cols = [-2.3, -1.0, 0.3]
     const rows = [3.85, 2.5]
     const plexi = mat('#e6f2ff', { rough: 0.1, transparent: true, opacity: 0.35 })
-    rows.forEach((y) => N.add(at(box(4.1, 0.04, 0.22, plexi, 0.01), -1.0, y - 0.56, 0.12)))
+    rows.forEach((y) => E.add(at(box(4.1, 0.04, 0.22, plexi, 0.01), -1.0, y - 0.56, 0.12)))
     const slots: (Project | null)[] = [...PROJECTS.slice(0, 6)]
     while (slots.length < 6) slots.push(null)
     slots.forEach((p, i) => {
@@ -170,18 +176,26 @@ export function buildRoom(): Room {
       sleeve.position.set(x, y, 0.08)
       sleeve.rotation.x = -0.06 // posée contre le mur, légèrement inclinée
       sleeve.userData = { kind: 'vinyl', index: i }
-      N.add(sleeve)
+      E.add(sleeve)
       const disc = makeDisc(p)
       disc.visible = false
       root.add(disc)
-      vinyls.push({ project: p, sleeve, cover, disc, home: new THREE.Vector3(x, y, 0.08) })
+      vinyls.push({
+        project: p,
+        sleeve,
+        cover,
+        disc,
+        home: new THREE.Vector3(x, y, 0.08),
+        normal: new THREE.Vector3(-1, 0, 0),
+        tilt: new THREE.Euler(0, 0, Math.PI / 2),
+      })
     })
 
-    hang(N, T.posterUfo(), 0.8, 1.15, -3.45, 4.1)
-    hang(N, T.posterDrums(), 0.9, 1.24, -2.35, 1.05)
-    hang(N, T.posterJungle(), 0.9, 1.24, -1.15, 1.05)
-    hang(N, T.posterConcert(), 0.9, 1.24, 0.25, 1.15)
-    hang(N, T.tapestryTexture(), 2.0, 2.35, 2.15, 3.6)
+    hang(E, T.posterUfo(), 0.8, 1.15, -3.45, 4.1)
+    hang(E, T.posterDrums(), 0.9, 1.24, -2.35, 1.05)
+    hang(E, T.posterJungle(), 0.9, 1.24, -1.15, 1.05)
+    hang(E, T.posterConcert(), 0.9, 1.24, 0.25, 1.15)
+    hang(E, T.tapestryTexture(), 2.0, 2.35, 2.3, 3.6)
 
     // casquette sur un clou
     const cap = new THREE.Group()
@@ -190,8 +204,8 @@ export function buildRoom(): Room {
     crown.rotation.x = Math.PI / 2
     cap.add(crown)
     cap.add(at(box(0.36, 0.03, 0.18, mat('#1f1a22'), 0.01), 0, -0.02, 0.1))
-    cap.position.set(3.55, 3.55, 0.14)
-    N.add(cap)
+    cap.position.set(0.95, 4.35, 0.14)
+    E.add(cap)
 
     // étagère des Game Boy
     const shelf = new THREE.Group()
@@ -227,26 +241,27 @@ export function buildRoom(): Room {
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), bulbMat)
     bulb.position.set(0.45, 1.7, 0)
     shelf.add(bulb)
-    shelf.position.set(3.1, 0, 0.42)
-    N.add(shelf)
+    shelf.position.set(2.35, 0, 0.42)
+    E.add(shelf)
     shelf.add(at(blob(1.9, 1.2), 0, 0, 0))
-    ;(N as THREE.Group).userData.gameboy = gameboy
+    ;(E as THREE.Group).userData.gameboy = gameboy
   }
 
-  // guitares à côté de la batterie, tournées vers le bureau gaming (mur S)
+  // guitares à côté de la batterie, côté néon, tournées vers le bureau gaming (mur S)
   const bass = makeGuitar('#d8b27a', '#3b2a1c', true)
-  bass.position.set(-1.55, 0, -2.4)
+  bass.position.set(2.65, 0, -2.5)
   bass.rotation.y = -0.1
   root.add(bass)
   const guitar = makeGuitar('#b1361e', '#f3eee6', false)
-  guitar.position.set(-2.25, 0, -2.3)
-  guitar.rotation.y = 0.12
+  guitar.position.set(3.35, 0, -2.4)
+  guitar.rotation.y = -0.25
   root.add(guitar)
   bass.userData = { kind: 'bass' }
   guitar.userData = { kind: 'guitar' }
 
   // =====================================================================
-  // MUR E · la fenêtre, le néon et la batterie (x local → z monde)
+  // MUR N · la fenêtre (coucher de soleil), la guirlande, le néon, le drapeau,
+  // au-dessus de la batterie
   // =====================================================================
   const fairyPositions: THREE.Vector3[] = []
   let neonMesh!: THREE.Mesh
@@ -257,17 +272,17 @@ export function buildRoom(): Room {
     const fw = 2.7
     const fh = 2.2
     const fy = 3.5
-    E.add(at(box(fw + 0.12, 0.1, 0.16, frame, 0.02), 0, fy - fh / 2, 0))
-    E.add(at(box(fw + 0.12, 0.1, 0.16, frame, 0.02), 0, fy + fh / 2, 0))
-    E.add(at(box(0.1, fh, 0.16, frame, 0.02), -fw / 2, fy, 0))
-    E.add(at(box(0.1, fh, 0.16, frame, 0.02), fw / 2, fy, 0))
-    E.add(at(box(0.08, fh, 0.12, frame, 0.02), 0, fy, -0.02))
+    N.add(at(box(fw + 0.12, 0.1, 0.16, frame, 0.02), WX, fy - fh / 2, 0))
+    N.add(at(box(fw + 0.12, 0.1, 0.16, frame, 0.02), WX, fy + fh / 2, 0))
+    N.add(at(box(0.1, fh, 0.16, frame, 0.02), WX - WX + fw / 2, fy, 0))
+    N.add(at(box(0.1, fh, 0.16, frame, 0.02), fw / 2, fy, 0))
+    N.add(at(box(0.08, fh, 0.12, frame, 0.02), WX, fy, -0.02))
     // vitres
     const glass = mat('#9fb6e8', { rough: 0.05, metal: 0.1, transparent: true, opacity: 0.18 })
     const g1 = plane(fw - 0.1, fh - 0.1, glass)
-    g1.position.set(0, fy, -0.06)
-    E.add(g1)
-    // volet roulant à moitié baissé
+    g1.position.set(WX, fy, -0.06)
+    N.add(g1)
+    // volet roulant à peine baissé : on voit le coucher de soleil
     const slats = T.canvas(256, 256, (g, w, h) => {
       g.fillStyle = '#d7d2df'
       g.fillRect(0, 0, w, h)
@@ -275,78 +290,57 @@ export function buildRoom(): Room {
       for (let y = 0; y < h; y += 16) g.fillRect(0, y, w, 3)
     })
     slats.wrapT = THREE.RepeatWrapping
-    slats.repeat.set(1, 3)
-    const shutter = plane(fw - 0.1, fh * 0.55, mat('#ffffff', { map: slats, rough: 0.7 }))
-    shutter.position.set(0, fy + fh / 2 - (fh * 0.55) / 2 - 0.05, -0.1)
-    E.add(shutter)
-    E.add(at(box(fw, 0.06, 0.08, mat('#bdb5c8'), 0.02), 0, fy + fh / 2 - fh * 0.55 - 0.05, -0.1))
+    slats.repeat.set(1, 1.2)
+    const shutter = plane(fw - 0.1, fh * 0.22, mat('#ffffff', { map: slats, rough: 0.7 }))
+    shutter.position.set(WX, fy + fh / 2 - (fh * 0.22) / 2 - 0.05, -0.1)
+    N.add(shutter)
+    N.add(at(box(fw, 0.06, 0.08, mat('#bdb5c8'), 0.02), WX, fy + fh / 2 - fh * 0.22 - 0.05, -0.1))
     // rebord
-    E.add(at(box(fw + 0.4, 0.06, 0.32, frame, 0.02), 0, fy - fh / 2 - 0.05, 0.1))
+    N.add(at(box(fw + 0.4, 0.06, 0.32, frame, 0.02), WX, fy - fh / 2 - 0.05, 0.1))
 
     // guirlande : autour de la fenêtre puis en rideau de chaque côté
-    for (let i = 0; i <= 14; i++) fairyPositions.push(new THREE.Vector3(-fw / 2 - 0.2 + (i / 14) * (fw + 0.4), fy + fh / 2 + 0.18 - Math.sin((i / 14) * Math.PI) * 0.1, 0.06))
+    for (let i = 0; i <= 14; i++) fairyPositions.push(new THREE.Vector3(WX - fw / 2 - 0.2 + (i / 14) * (fw + 0.4), fy + fh / 2 + 0.18 - Math.sin((i / 14) * Math.PI) * 0.1, 0.06))
     for (const side of [-1, 1])
-      for (let i = 1; i <= 12; i++) fairyPositions.push(new THREE.Vector3(side * (fw / 2 + 0.2), fy + fh / 2 + 0.18 - i * 0.3, 0.06))
+      for (let i = 1; i <= 12; i++) fairyPositions.push(new THREE.Vector3(WX + side * (fw / 2 + 0.2), fy + fh / 2 + 0.18 - i * 0.3, 0.06))
 
     // tube néon
     const tubeMat = ownMat('#ffd9a0', { emissive: '#ffb347', emissiveIntensity: 6, rough: 0.3 })
     neonMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 2.9, 6, 16), tubeMat)
-    neonMesh.position.set(2.25, 1.85, 0.25)
+    neonMesh.position.set(3.0, 1.85, 0.25)
     neonMesh.userData = { kind: 'neon' }
-    E.add(neonMesh)
-    E.add(at(cyl(0.1, 0.12, 0.12, mat(C.black), 16), 2.25, 0.06, 0.25))
-    neonLight = new THREE.PointLight('#ff4a2e', 26, 9, 1.6)
-    neonLight.position.set(S - 0.5, 2.2, 2.25) // dans la pièce (pas dans le mur, pour rester allumé quand il se baisse)
+    N.add(neonMesh)
+    N.add(at(cyl(0.1, 0.12, 0.12, mat(C.black), 16), 3.0, 0.06, 0.25))
+    neonLight = new THREE.PointLight('#ff4a2e', 18, 6.5, 1.7)
+    neonLight.position.set(3.0, 2.2, -S + 0.5) // dans la pièce (pas dans le mur, pour rester allumé quand il se baisse)
     root.add(neonLight)
 
     // poster des martiens
-    hang(E, T.posterMartians(), 0.9, 1.28, 3.25, 3.4)
+    hang(N, T.posterMartians(), 0.9, 1.28, 3.55, 3.55)
 
     // le Gwenn-ha-Du, punaisé au-dessus de la platine
-    E.add(makeFlag(-2.65, 3.7))
+    N.add(makeFlag(-1.95, 3.7))
 
-    // ciel de nuit derrière la fenêtre
-    const sky = T.canvas(512, 256, (g, w, h) => {
-      const grd = g.createLinearGradient(0, 0, 0, h)
-      grd.addColorStop(0, '#120c24')
-      grd.addColorStop(0.7, '#3b2160')
-      grd.addColorStop(1, '#7b3f8f')
-      g.fillStyle = grd
-      g.fillRect(0, 0, w, h)
-      for (let i = 0; i < 70; i++) {
-        g.fillStyle = `rgba(255,255,255,${Math.random() * 0.8})`
-        g.fillRect(Math.random() * w, Math.random() * h * 0.6, 1.5, 1.5)
-      }
-      for (let x = 0; x < w; x += 26 + Math.random() * 20) {
-        const bh = 50 + Math.random() * 90
-        g.fillStyle = '#140d22'
-        g.fillRect(x, h - bh, 24, bh)
-        for (let k = 0; k < 8; k++) {
-          if (Math.random() < 0.4) {
-            g.fillStyle = Math.random() < 0.5 ? '#ffcf7a' : '#c9a3e6'
-            g.fillRect(x + 4 + Math.random() * 14, h - bh + 8 + Math.random() * (bh - 16), 3, 4)
-          }
-        }
-      }
-    })
+    // le coucher de soleil derrière la fenêtre
+    const sky = T.sunsetTexture()
     // juste derrière l'ouverture : on ne le voit qu'à travers la fenêtre
     const skyMesh = new THREE.Mesh(new THREE.PlaneGeometry(fw + 0.1, fh + 0.1), new THREE.MeshBasicMaterial({ map: sky, toneMapped: false }))
-    skyMesh.position.set(0, fy, -TH - 0.05)
-    E.add(skyMesh)
+    skyMesh.position.set(WX, fy, -TH - 0.05)
+    N.add(skyMesh)
 
-    // ampli
-    E.add(at(box(0.6, 0.6, 0.45, mat('#1f1a22', { rough: 0.6 }), 0.04), 1.0, 0.3, 0.3))
-    E.add(at(box(0.5, 0.4, 0.01, mat('#3a3240', { rough: 1 }), 0.005), 1.0, 0.32, 0.53))
+    // ampli, dans le coin, à côté des guitares
+    root.add(at(box(0.6, 0.6, 0.45, mat('#1f1a22', { rough: 0.6 }), 0.04), 3.5, 0.3, -S + 0.35))
+    root.add(at(box(0.5, 0.4, 0.01, mat('#3a3240', { rough: 1 }), 0.005), 3.5, 0.32, -S + 0.58))
   }
 
-  // caisson blanc + platine + clavier MIDI (contre le mur E, côté nord)
+  // caisson blanc + platine + clavier MIDI (contre le mur N, à gauche de la batterie, sous le drapeau)
   const cabinet = new THREE.Group()
   {
     const white = mat(C.white, { rough: 0.55 })
-    cabinet.add(at(box(1.05, 1.0, 1.9, white, 0.03), 0, 0.5, 0))
-    for (let k = 0; k < 4; k++) cabinet.add(at(box(0.02, 0.18, 1.6, mat('#ddd5e2'), 0.005), -0.53, 0.18 + k * 0.22, 0))
-    cabinet.add(at(blob(1.5, 2.3), 0, 0, 0))
-    cabinet.position.set(S - 0.65, 0, -2.2)
+    cabinet.add(at(box(1.05, 1.0, 1.8, white, 0.03), 0, 0.5, 0))
+    for (let k = 0; k < 4; k++) cabinet.add(at(box(0.02, 0.18, 1.5, mat('#ddd5e2'), 0.005), -0.53, 0.18 + k * 0.22, 0))
+    cabinet.add(at(blob(1.5, 2.2), 0, 0, 0))
+    cabinet.position.set(-1.7, 0, -S + 0.6)
+    cabinet.rotation.y = Math.PI / 2
     root.add(cabinet)
   }
   const tt = new THREE.Group()
@@ -367,7 +361,8 @@ export function buildRoom(): Room {
     arm.position.set(0.32, 0.14, 0.36)
     arm.rotation.y = 0.5 // au repos
     tt.add(arm)
-    tt.position.set(S - 0.65, 1.0, -2.6)
+    tt.position.set(-2.1, 1.0, -S + 0.6)
+    tt.rotation.y = Math.PI / 2
     root.add(tt)
   }
   const midi = new THREE.Group()
@@ -379,8 +374,8 @@ export function buildRoom(): Room {
       midi.add(key)
     }
     for (let k = 0; k < 4; k++) midi.add(at(cyl(0.02, 0.02, 0.03, mat('#e07a35'), 10), 0.12, 0.045, -0.25 + k * 0.08))
-    midi.position.set(S - 0.7, 1.03, -1.6)
-    midi.rotation.y = 0.05
+    midi.position.set(-1.2, 1.03, -S + 0.62)
+    midi.rotation.y = Math.PI / 2 + 0.05
     midi.userData = { kind: 'midi' }
     root.add(midi)
   }
@@ -793,7 +788,7 @@ export function buildRoom(): Room {
       l.position.set(Math.cos(a) * 0.5, -0.02, Math.sin(a) * 0.5)
       ufo.add(l)
     }
-    ufo.position.set(S + 1.2, 3.6, -8)
+    ufo.position.set(-8, 3.6, -S - 1.2)
     ufo.visible = false
     ufo.userData = { kind: 'ufo' }
     root.add(ufo)
@@ -829,7 +824,7 @@ export function buildRoom(): Room {
   root.add(amberGlow)
 
   const fairyGlow = new THREE.PointLight('#ffcf7a', 6, 5, 1.6)
-  fairyGlow.position.set(S - 0.6, 4.2, 0)
+  fairyGlow.position.set(WX, 4.2, -S + 0.6)
   root.add(fairyGlow)
 
   // guirlande instanciée
@@ -841,7 +836,7 @@ export function buildRoom(): Room {
   {
     const m4 = new THREE.Matrix4()
     const wp = new THREE.Vector3()
-    E.updateMatrixWorld(true)
+    N.updateMatrixWorld(true)
     fairyPositions.forEach((p, i) => {
       wp.copy(p)
       // positions locales au mur E : on les ajoute directement au groupe du mur
@@ -849,7 +844,7 @@ export function buildRoom(): Room {
       fairy.setMatrixAt(i, m4)
       fairy.setColorAt(i, new THREE.Color('#ffcf7a').multiplyScalar(3))
     })
-    E.add(fairy)
+    N.add(fairy)
   }
 
   return {
@@ -865,7 +860,7 @@ export function buildRoom(): Room {
     neon: { mesh: neonMesh, light: neonLight },
     lamp: { mesh: lampMesh, light: lampLight, bulb: lampBulb },
     whiteboard,
-    gameboy: (N as THREE.Group).userData.gameboy,
+    gameboy: (E as THREE.Group).userData.gameboy,
     plush,
     cat,
     fairy,

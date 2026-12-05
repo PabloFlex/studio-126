@@ -917,6 +917,62 @@ export function simulatorTexture() {
   })
 }
 
+/** Le coucher de soleil derrière la fenêtre : ciel orange puis violet, soleil bas, toits de la ville. */
+export function sunsetTexture() {
+  return canvas(512, 384, (g, w, h) => {
+    const horizon = h * 0.74
+    const sky = g.createLinearGradient(0, 0, 0, horizon)
+    sky.addColorStop(0, '#2b1a55')
+    sky.addColorStop(0.35, '#8a3a8f')
+    sky.addColorStop(0.68, '#ff6b5a')
+    sky.addColorStop(1, '#ffc46b')
+    g.fillStyle = sky
+    g.fillRect(0, 0, w, horizon)
+    // quelques nuages étirés, éclairés par en dessous
+    for (const [y, x0, len, a] of [
+      [0.22, 40, 220, 0.35],
+      [0.3, 260, 200, 0.3],
+      [0.46, 90, 300, 0.25],
+    ] as const) {
+      g.fillStyle = `rgba(255, 150, 140, ${a})`
+      g.beginPath()
+      g.ellipse(x0 + len / 2, h * y, len / 2, 7, 0, 0, Math.PI * 2)
+      g.fill()
+    }
+    // le soleil, à moitié couché, avec un halo
+    const cx = w * 0.58
+    const halo = g.createRadialGradient(cx, horizon, 10, cx, horizon, 190)
+    halo.addColorStop(0, 'rgba(255, 220, 150, .85)')
+    halo.addColorStop(1, 'rgba(255, 120, 90, 0)')
+    g.fillStyle = halo
+    g.fillRect(0, 0, w, horizon)
+    const sun = g.createLinearGradient(0, horizon - 80, 0, horizon)
+    sun.addColorStop(0, '#ffe59a')
+    sun.addColorStop(1, '#ff8a4c')
+    g.fillStyle = sun
+    g.beginPath()
+    g.arc(cx, horizon, 70, Math.PI, 0)
+    g.fill()
+    // les toits, à contre-jour
+    g.fillStyle = '#2a1636'
+    g.fillRect(0, horizon, w, h - horizon)
+    let x = 0
+    while (x < w) {
+      const bw = 26 + rand() * 34
+      const bh = 18 + rand() * 70
+      g.fillRect(x, horizon - bh, bw, bh + 2)
+      if (rand() < 0.4) g.fillRect(x + bw * 0.3, horizon - bh - 14, 6, 14) // cheminée
+      for (let k = 0; k < 4; k++)
+        if (rand() < 0.45) {
+          g.fillStyle = '#ffcf7a'
+          g.fillRect(x + 5 + rand() * (bw - 12), horizon - bh + 8 + rand() * Math.max(4, bh - 14), 3, 4)
+          g.fillStyle = '#2a1636'
+        }
+      x += bw + 2
+    }
+  })
+}
+
 export function bookSpineColors() {
   return ['#2a3f6b', '#e9e4dc', '#c23a2a', '#1f1f24', '#e3b13c', '#3a6b4c', '#f1e8f7', '#6b3a7a', '#2c2c38', '#d4cfc6']
 }

@@ -4,7 +4,7 @@ import { loweredWalls, wallFacesCamera, WALL_OUTWARD } from '../../src/scene/wal
 const deg = (d: number) => (d * Math.PI) / 180
 
 describe('les murs qui se baissent', () => {
-  it('vue d’accueil (caméra au sud-ouest) : on voit le mur aux vinyles et la fenêtre', () => {
+  it('vue d’accueil (caméra au sud-ouest) : on voit la fenêtre avec la batterie et le mur aux vinyles', () => {
     expect(loweredWalls(deg(-45)).sort()).toEqual(['S', 'W'])
   })
 
