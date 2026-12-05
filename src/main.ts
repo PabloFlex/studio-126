@@ -380,8 +380,8 @@ function wire(s: Stage, room: Room) {
         break
       case 'lamp': {
         const on = room.lamp.light.intensity > 0.1
-        room.lamp.light.intensity = on ? 0 : 14
-        room.lamp.bulb.emissiveIntensity = on ? 0 : 4
+        room.lamp.light.intensity = on ? 0 : (room.lamp.light.userData.on ??= 7)
+        room.lamp.bulb.emissiveIntensity = on ? 0 : (room.lamp.bulb.userData.on ??= 1.6)
         audio.click()
         break
       }
@@ -459,7 +459,7 @@ function wire(s: Stage, room: Room) {
     // guirlande qui scintille doucement
     for (let i = 0; i < room.fairy.count; i++) {
       const tw = 0.75 + 0.25 * Math.sin(t * (1.3 + (i % 5) * 0.37) + i * 1.7)
-      fairyColor.set('#ffcf7a').multiplyScalar(3 * tw * level.fairy)
+      fairyColor.set('#ffcf7a').multiplyScalar(1.3 * tw * level.fairy)
       room.fairy.setColorAt(i, fairyColor)
     }
     room.fairy.instanceColor!.needsUpdate = true

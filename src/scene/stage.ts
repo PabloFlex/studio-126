@@ -65,7 +65,7 @@ export class Stage {
     this.renderer.shadowMap.enabled = !mobile // les ombres de contact suffisent sur téléphone
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.05
+    this.renderer.toneMappingExposure = 0.95
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
 
     this.scene.background = null
@@ -74,7 +74,8 @@ export class Stage {
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200)
     this.composer = new EffectComposer(this.renderer)
     this.composer.addPass(new RenderPass(this.scene, this.camera))
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.5, 0.92)
+    // bloom discret : seules les vraies sources (néon, guirlande) brillent un peu, sans halo baveux
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.22, 0.25, 1.1)
     this.composer.addPass(this.bloom)
     this.composer.addPass(new OutputPass())
 

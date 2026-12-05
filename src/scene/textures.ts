@@ -973,6 +973,19 @@ export function sunsetTexture() {
   })
 }
 
+/** Dégradé RGB pour le rétroéclairage des claviers (cyan → violet → magenta → orange). */
+export function rgbStripTexture() {
+  return canvas(256, 16, (g, w, h) => {
+    const grd = g.createLinearGradient(0, 0, w, 0)
+    grd.addColorStop(0, '#3ee6e0')
+    grd.addColorStop(0.35, '#7b3fbf')
+    grd.addColorStop(0.65, '#ff3d8b')
+    grd.addColorStop(1, '#ffae42')
+    g.fillStyle = grd
+    g.fillRect(0, 0, w, h)
+  })
+}
+
 export function bookSpineColors() {
   return ['#2a3f6b', '#e9e4dc', '#c23a2a', '#1f1f24', '#e3b13c', '#3a6b4c', '#f1e8f7', '#6b3a7a', '#2c2c38', '#d4cfc6']
 }

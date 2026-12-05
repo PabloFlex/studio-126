@@ -3,6 +3,7 @@ import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLigh
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { PROJECTS, type Project } from '../data/projects'
 import { at, blob, box, cyl, mat, ownMat, plane } from './helpers'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import * as T from './textures'
 
 // La pièce du Studio 126, mur par mur (voir le skill directeur-artistique, la-piece.md).
@@ -237,7 +238,7 @@ export function buildRoom(): Room {
     // jeux en vrac
     for (let k = 0; k < 6; k++) shelf.add(at(box(0.18, 0.04, 0.2, mat(T.bookSpineColors()[k]), 0.01), -0.5 + k * 0.2, 0.1, 0.05, k * 0.3))
     // lampe-boule violette
-    const bulbMat = ownMat('#f4ecff', { emissive: '#c9a3e6', emissiveIntensity: 2.2, rough: 0.3 })
+    const bulbMat = ownMat('#f4ecff', { emissive: '#c9a3e6', emissiveIntensity: 0.9, rough: 0.3 })
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), bulbMat)
     bulb.position.set(0.45, 1.7, 0)
     shelf.add(bulb)
@@ -304,13 +305,13 @@ export function buildRoom(): Room {
       for (let i = 1; i <= 12; i++) fairyPositions.push(new THREE.Vector3(WX + side * (fw / 2 + 0.2), fy + fh / 2 + 0.18 - i * 0.3, 0.06))
 
     // tube néon
-    const tubeMat = ownMat('#ffd9a0', { emissive: '#ffb347', emissiveIntensity: 6, rough: 0.3 })
+    const tubeMat = ownMat('#ffd9a0', { emissive: '#ffb347', emissiveIntensity: 2.4, rough: 0.3 })
     neonMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 2.9, 6, 16), tubeMat)
     neonMesh.position.set(3.0, 1.85, 0.25)
     neonMesh.userData = { kind: 'neon' }
     N.add(neonMesh)
     N.add(at(cyl(0.1, 0.12, 0.12, mat(C.black), 16), 3.0, 0.06, 0.25))
-    neonLight = new THREE.PointLight('#ff4a2e', 18, 6.5, 1.7)
+    neonLight = new THREE.PointLight('#ff4a2e', 9, 5, 2)
     neonLight.position.set(3.0, 2.2, -S + 0.5) // dans la pièce (pas dans le mur, pour rester allumé quand il se baisse)
     root.add(neonLight)
 
@@ -493,14 +494,14 @@ export function buildRoom(): Room {
     }
     // tapis de souris lumineux
     desk.add(at(box(2.05, 0.02, 0.58, mat('#18141e', { rough: 0.9 }), 0.01), 0, 1.25, -0.28))
-    const rimMat = ownMat('#3ee6e0', { emissive: '#3ee6e0', emissiveIntensity: 2.2 })
+    const rimMat = ownMat('#3ee6e0', { emissive: '#3ee6e0', emissiveIntensity: 0.9 })
     keyboardRgb.push(rimMat)
     desk.add(at(box(2.07, 0.012, 0.02, rimMat, 0.004), 0, 1.255, -0.57))
-    // clavier mécanique
-    desk.add(at(box(1.15, 0.06, 0.38, mat('#1b1820', { rough: 0.5 }), 0.02), -0.15, 1.29, -0.25))
-    const keyGlow = ownMat('#d0ff80', { emissive: '#a6ff4d', emissiveIntensity: 0.5 })
-    keyboardRgb.push(keyGlow)
-    desk.add(at(box(1.08, 0.02, 0.32, keyGlow, 0.01), -0.15, 1.33, -0.25))
+    // clavier mécanique gaming : de vraies touches, le RGB ne passe qu'entre elles
+    const gamingKb = makeKeyboard({ width: 1.12, depth: 0.38, body: '#1b1820', caps: '#2a2731', glow: true })
+    gamingKb.group.position.set(-0.15, 1.26, -0.25)
+    desk.add(gamingKb.group)
+    if (gamingKb.glow) keyboardRgb.push(gamingKb.glow)
     desk.add(at(box(0.12, 0.05, 0.18, mat('#1b1820', { rough: 0.4 }), 0.04), 0.75, 1.28, -0.25))
     // écrans
     const mkMonitor = (x: number, scr: T.Screen, ry: number) => {
@@ -520,12 +521,11 @@ export function buildRoom(): Room {
     mkMonitor(0.68, code, 0.12)
     mkMonitor(-0.68, daw, -0.12)
     // micro sur bras articulé
-    const micArm = makeMicArm()
-    micArm.position.x = 0.22
-    desk.add(micArm)
+    // fixé sur la tranche droite du bureau : le bras arrive par le côté, jamais devant l'écran
+    desk.add(makeMicArm())
     // casque posé sur le bureau
     const headphones = makeHeadphones()
-    headphones.position.set(-1.0, 1.24, -0.4)
+    headphones.position.set(-0.92, 1.24, -0.28)
     headphones.rotation.y = 0.5
     desk.add(headphones)
     // les cartes son : l'interface audio (où arrive le micro) et la petite table de mixage
@@ -541,7 +541,7 @@ export function buildRoom(): Room {
     desk.position.set(-0.2, 0, S - 0.7)
     root.add(desk)
 
-    screenLight = new THREE.RectAreaLight('#9fd6ff', 3, 2.3, 0.8)
+    screenLight = new THREE.RectAreaLight('#9fd6ff', 1.6, 2.3, 0.8)
     screenLight.position.set(-0.2, 2.0, S - 0.8)
     screenLight.lookAt(-0.2, 1.4, 1)
     root.add(screenLight)
@@ -580,10 +580,12 @@ export function buildRoom(): Room {
     const peg = new THREE.Group()
     peg.add(box(2.1, 1.55, 0.05, mat('#ffffff', { map: T.pegboardTexture(), rough: 0.6 }), 0.02))
     // clavier RGB accroché
-    peg.add(at(box(1.2, 0.08, 0.32, mat('#191620', { rough: 0.5 }), 0.02), 0, -0.55, 0.18))
-    const rgb = ownMat('#3ee6e0', { emissive: '#3ee6e0', emissiveIntensity: 2.5 })
-    keyboardRgb.push(rgb)
-    peg.add(at(box(1.22, 0.02, 0.34, rgb, 0.005), 0, -0.6, 0.18))
+    peg.add(at(box(1.26, 0.025, 0.34, mat('#2a2130', { rough: 0.6 }), 0.008), 0, -0.6, 0.18))
+    const pegKb = makeKeyboard({ width: 1.18, depth: 0.32, body: '#191620', caps: '#24212b', glow: true })
+    pegKb.group.position.set(0, -0.585, 0.18)
+    pegKb.group.rotation.x = 0.35
+    peg.add(pegKb.group)
+    if (pegKb.glow) keyboardRgb.push(pegKb.glow)
     peg.add(at(plane(0.3, 0.22, mat('#ffffff', { map: T.photoTexture(10) })), -0.75, 0.35, 0.04))
     peg.add(at(plane(0.3, 0.22, mat('#ffffff', { map: T.photoTexture(330) })), -0.75, 0.08, 0.04))
     peg.add(at(plane(0.34, 0.26, mat('#ffffff', { map: T.photoTexture(20) })), 0.75, 0.15, 0.04))
@@ -649,7 +651,7 @@ export function buildRoom(): Room {
     shelf.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), mat('#d64532')), 0.3, 2.6, 0.05))
     shelf.add(at(cyl(0.06, 0.08, 0.3, mat('#efe6d6'), 12), 0.55, 2.64, 0.05))
     // bouteilles et verres en contre-jour, en haut
-    const glassMat = mat('#ffb347', { emissive: '#ff9a2e', emissiveIntensity: 0.25, rough: 0.2, transparent: true, opacity: 0.85 })
+    const glassMat = mat('#ffb347', { emissive: '#ff9a2e', emissiveIntensity: 0.1, rough: 0.2, transparent: true, opacity: 0.85 })
     for (let i = 0; i < 6; i++) {
       const h = 0.35 + ((i * 7) % 3) * 0.1
       const b = cyl(0.06, 0.07, h, i % 2 ? glassMat : mat('#4a2a14', { rough: 0.3 }), 12)
@@ -691,12 +693,14 @@ export function buildRoom(): Room {
       desk.add(m)
     }
     // le clavier
-    desk.add(at(box(0.95, 0.04, 0.32, mat('#3c3a44', { rough: 0.6 }), 0.015), 0.05, 1.21, -0.22))
+    const devKb = makeKeyboard({ width: 0.95, depth: 0.32, body: '#3c3a44', caps: '#d9d6de', glow: false, flat: true })
+    devKb.group.position.set(0.05, 1.19, -0.22)
+    desk.add(devKb.group)
     desk.add(at(box(0.1, 0.035, 0.16, mat('#3c3a44', { rough: 0.5 }), 0.03), 0.68, 1.21, -0.22))
     // le Mac sur son support, et les trois téléphones de test
     const mac = makeMacOnStand()
     mac.position.set(0.95, 1.19, -0.12)
-    mac.rotation.y = -0.25
+    mac.rotation.y = 0.3 // tourné vers le centre du bureau, là où on est assis
     desk.add(mac)
     const phones = makePhoneStand()
     phones.position.set(-0.78, 1.19, -0.08)
@@ -721,7 +725,7 @@ export function buildRoom(): Room {
     shade.rotation.z = 0.7
     shade.castShadow = true
     lampMesh.add(shade)
-    lampBulb = ownMat('#fff3d6', { emissive: '#ffd59a', emissiveIntensity: 4 })
+    lampBulb = ownMat('#fff3d6', { emissive: '#ffd59a', emissiveIntensity: 1.6 })
     lampMesh.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), lampBulb), -0.5, 0.98, 0))
     for (let c = 0; c < 2; c++) {
       const chain = new THREE.Mesh(new THREE.TorusGeometry(0.12 + c * 0.04, 0.008, 4, 24, Math.PI * 1.2), mat('#d9d4c6', { metal: 0.9, rough: 0.2 }))
@@ -733,7 +737,7 @@ export function buildRoom(): Room {
     lampMesh.rotation.y = 0.3
     lampMesh.userData = { kind: 'lamp' }
     desk.add(lampMesh)
-    lampLight = new THREE.SpotLight('#ffcf8a', 14, 5, 0.75, 0.6, 1.5)
+    lampLight = new THREE.SpotLight('#ffcf8a', 7, 4, 0.75, 0.75, 2)
     lampLight.position.set(-1.45, 2.25, 0.3)
     lampLight.target.position.set(-1.0, 1.1, -0.1)
     desk.add(lampLight, lampLight.target)
@@ -778,13 +782,13 @@ export function buildRoom(): Room {
     ufo.add(hull)
     const dome = new THREE.Mesh(
       new THREE.SphereGeometry(0.26, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-      mat('#9ff7ee', { emissive: '#3ee6e0', emissiveIntensity: 1.6, transparent: true, opacity: 0.9 }),
+      mat('#9ff7ee', { emissive: '#3ee6e0', emissiveIntensity: 0.9, transparent: true, opacity: 0.9 }),
     )
     dome.position.y = 0.08
     ufo.add(dome)
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2
-      const l = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), mat('#fff', { emissive: i % 2 ? '#ff4a2e' : '#ffb347', emissiveIntensity: 5 }))
+      const l = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), mat('#fff', { emissive: i % 2 ? '#ff4a2e' : '#ffb347', emissiveIntensity: 2 }))
       l.position.set(Math.cos(a) * 0.5, -0.02, Math.sin(a) * 0.5)
       ufo.add(l)
     }
@@ -797,21 +801,22 @@ export function buildRoom(): Room {
   // =====================================================================
   // Lumières
   // =====================================================================
-  const hemi = new THREE.HemisphereLight('#8a62b8', '#1d1326', 0.9)
+  const hemi = new THREE.HemisphereLight('#8a62b8', '#1d1326', 1.0)
   root.add(hemi)
-  const violet = new THREE.RectAreaLight('#9b5cff', 2.2, 2 * S, 2 * S)
+  const violet = new THREE.RectAreaLight('#9b5cff', 1.8, 2 * S, 2 * S)
   violet.position.set(0, 6.5, 0)
   violet.lookAt(0, 0, 0)
   root.add(violet)
   const violetPoints = [
-    new THREE.PointLight('#a060ff', 22, 11, 1.4),
-    new THREE.PointLight('#a060ff', 18, 11, 1.4),
+    // des sources diffuses plutôt que des projecteurs : moins fortes, qui s'éteignent en douceur
+    new THREE.PointLight('#a060ff', 9, 10, 1.2),
+    new THREE.PointLight('#a060ff', 7, 10, 1.2),
   ]
   violetPoints[0].position.set(-2.6, 4.6, -2.9)
   violetPoints[1].position.set(-1.8, 4.4, 3.0)
   root.add(...violetPoints)
 
-  const amber = new THREE.SpotLight('#ffa63a', 34, 9, 0.62, 0.6, 1.4)
+  const amber = new THREE.SpotLight('#ffa63a', 18, 8, 0.7, 0.85, 1.6)
   amber.position.set(-1.6, 5.2, 2.85)
   amber.target.position.set(-S + 0.1, 2.6, 2.85)
   amber.castShadow = true
@@ -819,11 +824,11 @@ export function buildRoom(): Room {
   amber.shadow.bias = -0.0008
   amber.shadow.radius = 5
   root.add(amber, amber.target)
-  const amberGlow = new THREE.PointLight('#ff9a2e', 7, 3.5, 1.6)
+  const amberGlow = new THREE.PointLight('#ff9a2e', 3, 3, 2)
   amberGlow.position.set(-S + 0.4, 3.75, 2.85)
   root.add(amberGlow)
 
-  const fairyGlow = new THREE.PointLight('#ffcf7a', 6, 5, 1.6)
+  const fairyGlow = new THREE.PointLight('#ffcf7a', 2.5, 4, 2)
   fairyGlow.position.set(WX, 4.2, -S + 0.6)
   root.add(fairyGlow)
 
@@ -842,7 +847,7 @@ export function buildRoom(): Room {
       // positions locales au mur E : on les ajoute directement au groupe du mur
       m4.makeTranslation(wp.x, wp.y, wp.z)
       fairy.setMatrixAt(i, m4)
-      fairy.setColorAt(i, new THREE.Color('#ffcf7a').multiplyScalar(3))
+      fairy.setColorAt(i, new THREE.Color('#ffcf7a').multiplyScalar(1.3))
     })
     N.add(fairy)
   }
@@ -1076,7 +1081,7 @@ function buildCatTree(root: THREE.Group): Cat {
   const eyes: THREE.Object3D[] = []
   for (const side of [-1, 1]) {
     // les yeux brillent un peu dans la nuit
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), mat('#d8e86a', { emissive: '#b6d33a', emissiveIntensity: 1.4, rough: 0.2 }))
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), mat('#d8e86a', { emissive: '#b6d33a', emissiveIntensity: 0.7, rough: 0.2 }))
     eye.scale.set(1, 1, 0.5)
     eye.position.set(side * 0.06, 0.02, 0.135)
     head.add(eye)
@@ -1167,18 +1172,20 @@ function makeMicArm() {
   const spring = mat('#8e8a96', { metal: 0.8, rough: 0.3 })
   const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 
-  // pince à l'arrière du bureau
-  g.add(at(box(0.14, 0.04, 0.16, black, 0.01), -1.5, 1.26, 0.58))
-  g.add(at(box(0.14, 0.2, 0.03, black, 0.01), -1.5, 1.16, 0.67))
-  g.add(at(box(0.14, 0.04, 0.12, black, 0.01), -1.5, 1.06, 0.6))
-  g.add(rod(V(-1.5, 0.98, 0.6), V(-1.5, 1.06, 0.6), 0.012, spring))
-  g.add(at(cyl(0.035, 0.035, 0.012, black, 16), -1.5, 0.975, 0.6))
+  // pince serrée sur la tranche droite du bureau (bord en x = -1.35)
+  const cz = -0.05
+  g.add(at(box(0.16, 0.04, 0.15, black, 0.01), -1.32, 1.26, cz))
+  g.add(at(box(0.03, 0.22, 0.15, black, 0.01), -1.415, 1.16, cz))
+  g.add(at(box(0.13, 0.04, 0.15, black, 0.01), -1.34, 1.06, cz))
+  g.add(rod(V(-1.3, 0.97, cz), V(-1.3, 1.06, cz), 0.012, spring))
+  g.add(at(cyl(0.035, 0.035, 0.012, black, 16), -1.3, 0.965, cz))
   // pivot
-  g.add(at(cyl(0.035, 0.04, 0.2, black, 16), -1.5, 1.38, 0.58))
+  g.add(at(cyl(0.035, 0.04, 0.2, black, 16), -1.32, 1.38, cz))
 
-  const p0 = V(-1.5, 1.48, 0.58)
-  const p1 = V(-1.28, 2.28, 0.22)
-  const p2 = V(-0.8, 1.98, -0.3)
+  // le bras monte sur le côté, à l'extérieur de l'écran, puis revient devant la bouche
+  const p0 = V(-1.32, 1.48, cz)
+  const p1 = V(-1.66, 1.95, -0.42)
+  const p2 = V(-1.18, 1.8, -0.74)
   // deux bras parallèles + ressorts, sur chaque segment
   const segment = (a: THREE.Vector3, b: THREE.Vector3) => {
     for (const dx of [-0.022, 0.022]) g.add(rod(a.clone().setX(a.x + dx), b.clone().setX(b.x + dx), 0.011, black))
@@ -1238,7 +1245,7 @@ function makeMicArm() {
   mic.position.y = -0.28
   head.add(mic)
   head.position.copy(p2)
-  head.rotation.set(-0.55, 0.25, 0)
+  head.rotation.set(-0.45, 0, -0.25)
   head.traverse((o) => (o.castShadow = true))
   g.add(head)
 
@@ -1247,7 +1254,7 @@ function makeMicArm() {
   const plug = new THREE.Vector3(0, -0.19, 0)
   mic.localToWorld(plug)
   g.worldToLocal(plug)
-  const curve = new THREE.CatmullRomCurve3([plug, V(-0.85, 1.62, -0.2), p2.clone().add(V(-0.05, -0.08, 0.05)), p1.clone().add(V(0.04, -0.08, 0)), p0.clone().add(V(0.05, -0.1, 0)), V(-1.42, 1.1, 0.7), V(-1.3, 0.4, 0.75)])
+  const curve = new THREE.CatmullRomCurve3([plug, V(-1.2, 1.6, -0.62), p2.clone().add(V(-0.06, -0.08, 0.02)), p1.clone().add(V(-0.03, -0.08, 0)), p0.clone().add(V(-0.06, -0.1, 0)), V(-1.45, 1.1, cz), V(-1.42, 0.4, 0.15)])
   const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 0.008, 6), mat('#141218', { rough: 0.6 }))
   g.add(cable)
   return g
@@ -1405,7 +1412,7 @@ function makeAudioInterface() {
     k.rotation.x = Math.PI / 2
     k.position.set(x, 0.05, face - 0.008)
     g.add(k)
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.004, 6, 20), ownMat('#7dff7a', { emissive: '#7dff7a', emissiveIntensity: 2 }))
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.004, 6, 20), ownMat('#7dff7a', { emissive: '#7dff7a', emissiveIntensity: 0.9 }))
     halo.position.set(x, 0.05, face - 0.002)
     g.add(halo)
   }
@@ -1443,4 +1450,50 @@ function makeMixer() {
   }
   g.traverse((o) => (o.castShadow = true))
   return g
+}
+
+/**
+ * Clavier à touches en relief (instanciées). Avec `glow`, un rétroéclairage RGB
+ * sous les touches, qui ne se voit qu'entre elles, comme sur un vrai clavier.
+ */
+function makeKeyboard(o: { width: number; depth: number; body: string; caps: string; glow: boolean; flat?: boolean }) {
+  const group = new THREE.Group()
+  const h = o.flat ? 0.025 : 0.035
+  group.add(at(box(o.width, h, o.depth, mat(o.body, { rough: 0.45, metal: 0.2 }), 0.012), 0, h / 2, 0))
+  let glow: THREE.MeshStandardMaterial | null = null
+  if (o.glow) {
+    glow = new THREE.MeshStandardMaterial({ color: '#111', emissive: '#ffffff', emissiveMap: T.rgbStripTexture(), emissiveIntensity: 0.55, roughness: 1 })
+    group.add(at(box(o.width - 0.04, 0.004, o.depth - 0.04, glow, 0.002), 0, h + 0.001, 0))
+  }
+  // 5 rangées de touches + la barre d'espace
+  const pitch = (o.width - 0.05) / 15
+  const cap = pitch * 0.82
+  const capH = o.flat ? 0.012 : 0.022
+  const rows = 5
+  const rowPitch = (o.depth - 0.06) / (rows + 1)
+  const keys: [number, number, number][] = [] // x, z, largeur
+  for (let r = 0; r < rows; r++) {
+    const z = -o.depth / 2 + 0.04 + r * rowPitch
+    const stagger = [0, 0.25, 0.4, 0.6, 0.2][r] * pitch
+    for (let c = 0; c < 15; c++) {
+      const x = -o.width / 2 + 0.03 + stagger + c * pitch + pitch / 2
+      if (x > o.width / 2 - 0.03) break
+      keys.push([x, z, cap])
+    }
+  }
+  const zSpace = -o.depth / 2 + 0.04 + rows * rowPitch
+  keys.push([-0.05 * o.width, zSpace, pitch * 6.2])
+  for (const dx of [-0.36, -0.28, 0.24, 0.32, 0.4]) keys.push([dx * o.width, zSpace, cap])
+  const geo = new RoundedBoxGeometry(1, capH, 1, 2, 0.004)
+  const capMat = mat(o.caps, { rough: 0.55 })
+  const inst = new THREE.InstancedMesh(geo, capMat, keys.length)
+  const m4 = new THREE.Matrix4()
+  keys.forEach(([x, z, w], i) => {
+    m4.compose(new THREE.Vector3(x, h + capH / 2 + 0.004, z), new THREE.Quaternion(), new THREE.Vector3(w, 1, cap * 0.95))
+    inst.setMatrixAt(i, m4)
+  })
+  inst.castShadow = true
+  inst.receiveShadow = true
+  group.add(inst)
+  return { group, glow }
 }
