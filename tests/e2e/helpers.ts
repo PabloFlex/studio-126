@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { PROJECTS } from '../../src/data/projects'
 
 declare global {
   interface Window {
@@ -12,6 +13,12 @@ export async function enter(page: Page, path = '/') {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  // les sites des projets (dans la plongée) sont remplacés par une page minimale :
+  // le test ne dépend ni du réseau, ni des messages console de ces sites
+  for (const p of PROJECTS)
+    await page.route(`${new URL(p.url).origin}/**`, (r) =>
+      r.fulfill({ contentType: 'text/html', body: `<!doctype html><title>${p.slug}</title><h1>${p.title}</h1>` }),
+    )
   await page.goto(`${path}${path.includes('?') ? '&' : '?'}debug`)
   await page.waitForFunction(() => !!window.__126?.stage)
   await page.locator('#intro-skip').click()
@@ -59,3 +66,10 @@ export const waitForPanel = (page: Page, panel: 'none' | 'project' | 'contact') 
 
 /** Les vraies erreurs (on ignore les avertissements de performance du WebGL logiciel). */
 export const realErrors = (errors: string[]) => errors.filter((e) => !/GL Driver|GPU stall|swiftshader/i.test(e))
+
+/** Attend que la plongée soit ouverte : le disque est posé et l'écran a envahi la fenêtre. */
+export const waitForPortal = async (page: Page) => {
+  await waitForPanel(page, 'project')
+  await expect(page.locator('#portal')).toHaveClass(/\bon\b/)
+  await page.waitForTimeout(1100) // la fin de l'ouverture
+}

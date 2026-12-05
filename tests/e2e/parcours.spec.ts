@@ -1,43 +1,48 @@
 import { expect, test } from '@playwright/test'
 import { PROJECTS } from '../../src/data/projects'
-import { enter, press, realErrors, settled, state, waitForPanel } from './helpers'
+import { enter, press, realErrors, settled, state, waitForPanel, waitForPortal } from './helpers'
 
-test('un vinyle : le disque part sur la platine, la fiche s’ouvre, puis on le range', async ({ page }) => {
+test('un vinyle : le disque part sur la platine, on plonge dans le site, puis on revient', async ({ page }) => {
   const errors = await enter(page)
   const p = PROJECTS[1]
   await press(page, 'vinyl:1')
-  await waitForPanel(page, 'project')
+  await waitForPortal(page)
   await expect(page).toHaveURL(new RegExp(`/piste/${p.slug}`))
   await expect(page).toHaveTitle(new RegExp(p.title))
-  const panel = page.locator('#panel')
-  await expect(panel).toBeVisible()
-  await expect(page.locator('#panel-title')).toHaveText(p.title)
-  await expect(page.locator('#panel-term')).toContainText(`play ${p.slug}.flac`)
-  await expect(page.locator('#panel-link')).toHaveAttribute('href', p.url)
+  await expect(page.locator('#portal')).toHaveAttribute('aria-hidden', 'false')
+  await expect(page.locator('#portal-title')).toHaveText(p.title)
+  await expect(page.locator('#portal-side')).toHaveText(p.side)
+  await expect(page.locator('#portal-term')).toContainText(`play ${p.slug}.flac`)
+  await expect(page.locator('#portal-open')).toHaveAttribute('href', p.url)
+  // le vrai site est chargé dans l'écran
+  await expect(page.locator('#portal-frame')).toHaveAttribute('src', new RegExp(new URL(p.url).host))
+  await expect(page.frameLocator('#portal-frame').locator('h1')).toHaveText(p.title)
+  await expect(page.locator('#portal')).toHaveClass(/loaded/)
   expect(await state(page)).toMatchObject({ playing: 1, panel: 'project' })
 
-  await page.locator('#panel-close').click()
+  await page.locator('#portal-close').click()
   await page.waitForFunction(() => window.__126.store.getState().playing === null)
   await expect(page).toHaveURL(/\/(\?debug)?$/)
   await settled(page)
-  await expect(page.locator('#panel')).toHaveAttribute('aria-hidden', 'true')
+  await expect(page.locator('#portal')).toHaveAttribute('aria-hidden', 'true')
+  await expect(page.locator('#portal-frame')).toHaveAttribute('src', 'about:blank')
   expect(realErrors(errors)).toEqual([])
 })
 
 test('lien direct vers une piste : la fiche s’ouvre toute seule', async ({ page }) => {
   const p = PROJECTS[0]
   await enter(page, `/piste/${p.slug}`)
-  await waitForPanel(page, 'project')
-  await expect(page.locator('#panel-title')).toHaveText(p.title)
+  await waitForPortal(page)
+  await expect(page.locator('#portal-title')).toHaveText(p.title)
 })
 
 test('le bouton retour du navigateur range le disque', async ({ page }) => {
   await enter(page)
   await press(page, 'vinyl:0')
-  await waitForPanel(page, 'project')
+  await waitForPortal(page)
   await page.goBack()
   await page.waitForFunction(() => window.__126.store.getState().playing === null)
-  await expect(page.locator('#panel')).toHaveAttribute('aria-hidden', 'true')
+  await expect(page.locator('#portal')).toHaveAttribute('aria-hidden', 'true')
 })
 
 test('la pochette « ta pochette ici ? » ouvre le contact', async ({ page }) => {
@@ -75,8 +80,8 @@ test.describe('ordinateur uniquement', () => {
   test('Échap range le disque', async ({ page }) => {
     await enter(page)
     await press(page, 'vinyl:2')
-    await waitForPanel(page, 'project')
-    await page.locator('#panel-title').click() // le focus quitte le bouton
+    await waitForPortal(page)
+    await page.locator('#portal-title').click() // le focus reste dans la page (pas dans le site)
     await page.keyboard.press('Escape')
     await page.waitForFunction(() => window.__126.store.getState().playing === null)
   })
@@ -95,14 +100,16 @@ test.describe('ordinateur uniquement', () => {
 test.describe('mobile uniquement', () => {
   test.skip(({ isMobile }) => !isMobile, 'mise en page téléphone')
 
-  test('la fiche monte en tiroir depuis le bas', async ({ page }) => {
+  test('la plongée occupe tout l’écran du téléphone, la barre reste en bas', async ({ page }) => {
     await enter(page)
     await press(page, 'vinyl:0')
-    await waitForPanel(page, 'project')
-    const box = await page.locator('#panel').boundingBox()
-    const vh = page.viewportSize()!.height
-    expect(box!.y).toBeGreaterThan(vh * 0.2)
-    expect(Math.round(box!.y + box!.height)).toBeGreaterThanOrEqual(vh - 2)
+    await waitForPortal(page)
+    const vp = page.viewportSize()!
+    const box = await page.locator('#portal').boundingBox()
+    expect(box).toMatchObject({ x: 0, y: 0, width: vp.width, height: vp.height })
+    const bar = await page.locator('.portal-bar').boundingBox()
+    expect(Math.round(bar!.y + bar!.height)).toBeGreaterThanOrEqual(vp.height - 2)
+    await expect(page.locator('#portal-close')).toBeVisible()
   })
 })
 

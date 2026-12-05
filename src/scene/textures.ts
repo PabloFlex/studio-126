@@ -986,6 +986,201 @@ export function rgbStripTexture() {
   })
 }
 
+/** Photos de concert façon Bring Me The Horizon : scène, contre-jours, fumée, foule. Illustrations originales. */
+export function bmthTexture(variant: number) {
+  return canvas(360, 460, (g, w, h) => {
+    const hues = [[12, 290], [200, 320], [350, 30]][variant % 3]
+    const bg = g.createLinearGradient(0, 0, 0, h)
+    bg.addColorStop(0, `hsl(${hues[1]}, 55%, 18%)`)
+    bg.addColorStop(1, `hsl(${hues[0]}, 70%, 32%)`)
+    g.fillStyle = bg
+    g.fillRect(0, 0, w, h)
+    // faisceaux de lumière
+    for (let i = 0; i < 6; i++) {
+      const x = 30 + i * 60
+      const grd = g.createLinearGradient(x, 0, w / 2, h * 0.7)
+      grd.addColorStop(0, `hsla(${i % 2 ? hues[0] : hues[1]}, 95%, 72%, .9)`)
+      grd.addColorStop(1, 'hsla(0,0%,100%,0)')
+      g.fillStyle = grd
+      g.beginPath()
+      g.moveTo(x - 6, 0)
+      g.lineTo(x + 6, 0)
+      g.lineTo(w / 2 + (i - 2.5) * 40, h * 0.72)
+      g.lineTo(w / 2 + (i - 2.5) * 24, h * 0.72)
+      g.fill()
+    }
+    // contre-jour derrière le chanteur
+    const back = g.createRadialGradient(w / 2, h * 0.5, 10, w / 2, h * 0.5, 200)
+    back.addColorStop(0, 'rgba(255, 240, 220, .95)')
+    back.addColorStop(0.4, `hsla(${hues[0]}, 90%, 60%, .6)`)
+    back.addColorStop(1, 'rgba(0,0,0,0)')
+    g.fillStyle = back
+    g.fillRect(0, 0, w, h)
+    // fumée éclairée
+    for (let i = 0; i < 26; i++) {
+      g.fillStyle = `rgba(255,235,240,${0.08 + rand() * 0.1})`
+      g.beginPath()
+      g.ellipse(rand() * w, h * 0.45 + rand() * h * 0.3, 40 + rand() * 60, 14 + rand() * 20, 0, 0, Math.PI * 2)
+      g.fill()
+    }
+    // le chanteur et le groupe en contre-jour
+    g.fillStyle = '#050307'
+    const fig = (x: number, y: number, s: number, arm: number) => {
+      g.beginPath()
+      g.arc(x, y - 70 * s, 13 * s, 0, Math.PI * 2)
+      g.fill()
+      g.fillRect(x - 14 * s, y - 58 * s, 28 * s, 62 * s)
+      g.save()
+      g.translate(x, y - 50 * s)
+      g.rotate(arm)
+      g.fillRect(0, -4 * s, 46 * s, 8 * s)
+      g.restore()
+      g.fillRect(x - 12 * s, y, 9 * s, 40 * s)
+      g.fillRect(x + 3 * s, y, 9 * s, 40 * s)
+    }
+    fig(w * 0.5, h * 0.66, 1.25, -1.1 - variant * 0.3)
+    fig(w * 0.18, h * 0.68, 0.85, 0.4)
+    fig(w * 0.82, h * 0.68, 0.85, 2.6)
+    // la scène et la foule, mains levées
+    g.fillRect(0, h * 0.78, w, h)
+    for (let x = -10; x < w + 10; x += 14) {
+      const y = h * 0.8 + rand() * 18
+      g.beginPath()
+      g.arc(x, y, 10, 0, Math.PI * 2)
+      g.fill()
+      if (rand() < 0.35) g.fillRect(x - 2, y - 40 - rand() * 20, 5, 40)
+    }
+    g.fillStyle = 'rgba(255,255,255,.85)'
+    g.font = '600 15px "IBM Plex Mono"'
+    g.textAlign = 'center'
+    g.fillText('BRING ME THE HORIZON', w / 2, 34)
+    g.font = '11px "IBM Plex Mono"'
+    g.fillStyle = 'rgba(255,255,255,.55)'
+    g.fillText(['ACCOR ARENA · PARIS', 'POST HUMAN TOUR', 'LIVE · FOSSE'][variant % 3], w / 2, 52)
+  })
+}
+
+/** Plaque d'immatriculation d'un taxi new-yorkais. */
+export function taxiPlateTexture() {
+  return canvas(400, 200, (g, w, h) => {
+    const grd = g.createLinearGradient(0, 0, 0, h)
+    grd.addColorStop(0, '#fbfaf3')
+    grd.addColorStop(1, '#e9dcb0')
+    g.fillStyle = grd
+    g.beginPath()
+    g.roundRect(4, 4, w - 8, h - 8, 16)
+    g.fill()
+    g.strokeStyle = '#1d3c8f'
+    g.lineWidth = 5
+    g.stroke()
+    g.fillStyle = '#1d3c8f'
+    g.textAlign = 'center'
+    g.font = 'bold 26px "IBM Plex Mono"'
+    g.fillText('NEW YORK', w / 2, 44)
+    g.fillStyle = '#16131a'
+    g.font = 'bold 74px "IBM Plex Mono"'
+    g.fillText('T126 9C', w / 2, 128)
+    g.fillStyle = '#c9a114'
+    g.fillRect(40, 148, w - 80, 30)
+    g.fillStyle = '#16131a'
+    g.font = 'bold 20px "IBM Plex Mono"'
+    g.fillText('T A X I', w / 2, 170)
+    for (const x of [26, w - 26]) {
+      g.fillStyle = '#9d9aa3'
+      g.beginPath()
+      g.arc(x, 26, 7, 0, Math.PI * 2)
+      g.fill()
+    }
+  })
+}
+
+/** Affiche de bière parisienne (Gallia), réinterprétée : bouteille, ruban, Paris. */
+export function galliaTexture() {
+  return canvas(300, 420, (g, w, h) => {
+    g.fillStyle = '#f2e6cf'
+    g.fillRect(0, 0, w, h)
+    g.fillStyle = '#1f3a5f'
+    g.fillRect(14, 14, w - 28, h - 28)
+    // rayons
+    g.save()
+    g.translate(w / 2, h * 0.52)
+    for (let i = 0; i < 24; i++) {
+      g.rotate(Math.PI / 12)
+      g.fillStyle = i % 2 ? 'rgba(242,230,207,.08)' : 'rgba(242,230,207,0)'
+      g.beginPath()
+      g.moveTo(0, 0)
+      g.lineTo(-30, -260)
+      g.lineTo(30, -260)
+      g.fill()
+    }
+    g.restore()
+    // bouteille
+    g.fillStyle = '#d9a33b'
+    g.beginPath()
+    g.roundRect(w / 2 - 34, h * 0.38, 68, 150, 14)
+    g.fill()
+    g.fillRect(w / 2 - 12, h * 0.28, 24, 50)
+    g.fillStyle = '#c0392b'
+    g.fillRect(w / 2 - 14, h * 0.26, 28, 12)
+    g.fillStyle = '#f2e6cf'
+    g.fillRect(w / 2 - 30, h * 0.5, 60, 46)
+    g.fillStyle = '#1f3a5f'
+    g.font = 'bold 13px "IBM Plex Mono"'
+    g.textAlign = 'center'
+    g.fillText('IPA', w / 2, h * 0.5 + 28)
+    // titre
+    g.fillStyle = '#f2e6cf'
+    g.font = 'bold 50px Shrikhand'
+    g.fillText('Gallia', w / 2, 76)
+    g.font = '13px "IBM Plex Mono"'
+    g.fillText('BIÈRE DE PARIS', w / 2, 100)
+    g.fillStyle = '#c0392b'
+    g.fillRect(14, h - 70, w - 28, 34)
+    g.fillStyle = '#f2e6cf'
+    g.font = 'italic 22px "Instrument Serif"'
+    g.fillText('brassée à Paris', w / 2, h - 46)
+  })
+}
+
+/** Une place de concert punaisée. */
+export function ticketTexture(i: number) {
+  const t = [
+    { band: 'BRING ME THE HORIZON', venue: 'ACCOR ARENA', date: '12.03', col: '#c23a2a' },
+    { band: 'THÉA', venue: 'OLYMPIA', date: '04.04', col: '#ff3d8b' },
+    { band: 'FILL', venue: 'LA CIGALE', date: '21.06', col: '#1e3f8a' },
+  ][i % 3]
+  return canvas(320, 140, (g, w, h) => {
+    g.fillStyle = '#f6f1e6'
+    g.fillRect(0, 0, w, h)
+    g.fillStyle = t.col
+    g.fillRect(0, 0, 70, h)
+    g.setLineDash([5, 5])
+    g.strokeStyle = 'rgba(0,0,0,.35)'
+    g.beginPath()
+    g.moveTo(w - 70, 8)
+    g.lineTo(w - 70, h - 8)
+    g.stroke()
+    g.setLineDash([])
+    g.save()
+    g.translate(42, h / 2)
+    g.rotate(-Math.PI / 2)
+    g.fillStyle = '#fff'
+    g.font = 'bold 16px "IBM Plex Mono"'
+    g.textAlign = 'center'
+    g.fillText('ADMIT ONE', 0, 0)
+    g.restore()
+    g.fillStyle = '#16131a'
+    g.font = 'bold 18px "IBM Plex Mono"'
+    g.fillText(t.band.length > 14 ? 'BMTH' : t.band, 84, 46)
+    g.font = '13px "IBM Plex Mono"'
+    g.fillText(t.venue, 84, 72)
+    g.fillText(t.date + ' · FOSSE', 84, 94)
+    g.font = 'bold 20px "IBM Plex Mono"'
+    g.fillText('№', w - 52, 60)
+    g.fillText(String(126 + i), w - 56, 90)
+  })
+}
+
 export function bookSpineColors() {
   return ['#2a3f6b', '#e9e4dc', '#c23a2a', '#1f1f24', '#e3b13c', '#3a6b4c', '#f1e8f7', '#6b3a7a', '#2c2c38', '#d4cfc6']
 }

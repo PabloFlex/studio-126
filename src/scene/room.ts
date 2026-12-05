@@ -50,6 +50,8 @@ export interface Room {
   whiteboard: THREE.Object3D
   gameboy: THREE.Object3D
   plush: THREE.Object3D
+  /** La dalle de l'écran du bureau gaming : la porte vers les sites (la plongée). */
+  codeScreen: THREE.Mesh
   cat: Cat
   fairy: THREE.InstancedMesh
   lights: {
@@ -142,10 +144,11 @@ export function buildRoom(): Room {
   }
 
   // Petit utilitaire : une image accrochée au mur
-  const hang = (g: THREE.Group, tex: THREE.Texture, w: number, h: number, x: number, y: number, frame?: string) => {
+  const hang = (g: THREE.Group, tex: THREE.Texture, w: number, h: number, x: number, y: number, frame?: string, glow = 0) => {
     const o = new THREE.Group()
     if (frame) o.add(at(box(w + 0.1, h + 0.1, 0.05, mat(frame, { rough: 0.6 }), 0.015), 0, 0, 0.025))
-    const p = plane(w, h, mat('#ffffff', { map: tex, rough: 0.85 }))
+    // glow : un peu de lumière propre, pour les images sombres (comme les pochettes)
+    const p = plane(w, h, glow ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: glow }) : mat('#ffffff', { map: tex, rough: 0.85 }))
     p.position.z = frame ? 0.056 : 0.012
     o.add(p)
     o.position.set(x, y, 0)
@@ -237,11 +240,6 @@ export function buildRoom(): Room {
     }
     // jeux en vrac
     for (let k = 0; k < 6; k++) shelf.add(at(box(0.18, 0.04, 0.2, mat(T.bookSpineColors()[k]), 0.01), -0.5 + k * 0.2, 0.1, 0.05, k * 0.3))
-    // lampe-boule violette
-    const bulbMat = ownMat('#f4ecff', { emissive: '#c9a3e6', emissiveIntensity: 0.9, rough: 0.3 })
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), bulbMat)
-    bulb.position.set(0.45, 1.7, 0)
-    shelf.add(bulb)
     shelf.position.set(2.35, 0, 0.42)
     E.add(shelf)
     shelf.add(at(blob(1.9, 1.2), 0, 0, 0))
@@ -484,6 +482,7 @@ export function buildRoom(): Room {
   const daw = new T.Screen(512, 320)
   const keyboardRgb: THREE.MeshStandardMaterial[] = []
   let screenLight!: THREE.RectAreaLight
+  let codeScreen!: THREE.Mesh
   {
     const desk = new THREE.Group()
     const white = mat(C.white, { rough: 0.5 })
@@ -515,10 +514,11 @@ export function buildRoom(): Room {
       m.add(at(box(0.4, 0.03, 0.25, mat('#141118'), 0.01), 0, -0.76, 0.05))
       m.position.set(x, 2.0, 0.3)
       m.rotation.y = ry
+      m.userData.screen = s
       desk.add(m)
       return m
     }
-    mkMonitor(0.68, code, 0.12)
+    codeScreen = mkMonitor(0.68, code, 0.12).userData.screen
     mkMonitor(-0.68, daw, -0.12)
     // micro sur bras articulé
     // fixé sur la tranche droite du bureau : le bras arrive par le côté, jamais devant l'écran
@@ -606,9 +606,10 @@ export function buildRoom(): Room {
     }
     speaker(1.75)
     speaker(-1.35)
-    hang(Sw, T.photoTexture(200), 0.7, 0.9, -2.6, 3.5, '#111015')
-    hang(Sw, T.photoTexture(180), 0.5, 0.4, -2.7, 2.2)
-    hang(Sw, T.photoTexture(260), 0.5, 0.4, -3.3, 2.0)
+    // à gauche des enceintes : des photos de concert de Bring Me The Horizon, encadrées
+    hang(Sw, T.bmthTexture(0), 0.72, 0.92, -2.55, 3.6, '#111015', 0.35)
+    hang(Sw, T.bmthTexture(1), 0.5, 0.64, -3.35, 3.75, '#111015', 0.35)
+    hang(Sw, T.bmthTexture(2), 0.62, 0.79, -2.95, 2.45, '#111015', 0.35)
   }
 
   // =====================================================================
@@ -764,7 +765,17 @@ export function buildRoom(): Room {
     whiteboard.userData = { kind: 'whiteboard' }
     hang(W, T.photoTexture(30), 0.42, 0.55, -1.4, 3.85, '#3a2a1e')
     hang(W, T.photoTexture(300), 0.42, 0.55, -1.4, 3.05, '#3a2a1e')
-    hang(W, T.crossingSignTexture(), 0.8, 0.8, 3.0, 4.15)
+    // au-dessus du tableau blanc, de gauche à droite : panneau piéton, plaque de taxi new-yorkais,
+    // affiche Gallia, places de concert
+    hang(W, T.crossingSignTexture(), 0.66, 0.66, -0.75, 4.62)
+    W.add(at(box(0.66, 0.34, 0.02, mat('#c9c6cf', { metal: 0.6, rough: 0.35 }), 0.02), -0.02, 4.6, 0.01))
+    hang(W, T.taxiPlateTexture(), 0.62, 0.31, -0.02, 4.6).position.z = 0.012
+    hang(W, T.galliaTexture(), 0.52, 0.72, 0.68, 4.62)
+    for (let i = 0; i < 3; i++) {
+      const t = hang(W, T.ticketTexture(i), 0.36, 0.16, 1.28 + (i % 2) * 0.08, 4.85 - i * 0.2)
+      t.rotation.z = [-0.12, 0.08, -0.05][i]
+      t.position.z = 0.004 * i
+    }
   }
 
   // =====================================================================
@@ -867,6 +878,7 @@ export function buildRoom(): Room {
     whiteboard,
     gameboy: (E as THREE.Group).userData.gameboy,
     plush,
+    codeScreen,
     cat,
     fairy,
     lights: { violet, violetPoints, amber, amberGlow, screen: screenLight, hemi, fairyGlow },
