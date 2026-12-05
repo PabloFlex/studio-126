@@ -201,15 +201,6 @@ export function buildRoom(): Room {
     hang(E, T.posterConcert(), 0.9, 1.24, 0.25, 1.15)
     hang(E, T.tapestryTexture(), 2.0, 2.35, 2.3, 3.6)
 
-    // casquette sur un clou
-    const cap = new THREE.Group()
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat('#6b2a35'))
-    crown.scale.set(1, 0.8, 0.6)
-    crown.rotation.x = Math.PI / 2
-    cap.add(crown)
-    cap.add(at(box(0.36, 0.03, 0.18, mat('#1f1a22'), 0.01), 0, -0.02, 0.1))
-    cap.position.set(0.95, 4.35, 0.14)
-    E.add(cap)
 
     // étagère des Game Boy
     const shelf = new THREE.Group()
@@ -589,7 +580,6 @@ export function buildRoom(): Room {
     peg.add(at(plane(0.3, 0.22, mat('#ffffff', { map: T.photoTexture(10) })), -0.75, 0.35, 0.04))
     peg.add(at(plane(0.3, 0.22, mat('#ffffff', { map: T.photoTexture(330) })), -0.75, 0.08, 0.04))
     peg.add(at(plane(0.34, 0.26, mat('#ffffff', { map: T.photoTexture(20) })), 0.75, 0.15, 0.04))
-    peg.add(at(box(0.14, 0.2, 0.02, mat('#3a7bd5'), 0.01), 0.25, 0.05, 0.06))
     peg.position.set(0.2, 3.55, 0.04)
     Sw.add(peg)
     const speaker = (x: number) => {
@@ -771,6 +761,20 @@ export function buildRoom(): Room {
     W.add(at(box(0.66, 0.34, 0.02, mat('#c9c6cf', { metal: 0.6, rough: 0.35 }), 0.02), -0.02, 4.6, 0.01))
     hang(W, T.taxiPlateTexture(), 0.62, 0.31, -0.02, 4.6).position.z = 0.012
     hang(W, T.galliaTexture(), 0.52, 0.72, 0.68, 4.62)
+
+    // à droite du tableau blanc : la casquette New York, sur un clou
+    W.add(makeNyCap(1.78, 3.55))
+
+    // derrière Moustache : l'affiche du concert de Théa et le portrait du lion (les vraies images)
+    const loader = new THREE.TextureLoader()
+    const poster = (file: string, x: number) => {
+      const tex = loader.load(`${import.meta.env.BASE_URL}affiches/${file}`)
+      tex.colorSpace = THREE.SRGBColorSpace
+      tex.anisotropy = 4
+      hang(W, tex, 0.8, 1.0, x, 3.95, undefined, 0.38)
+    }
+    poster('thea.jpg', 2.45)
+    poster('lion.jpg', 3.4)
     for (let i = 0; i < 3; i++) {
       const t = hang(W, T.ticketTexture(i), 0.36, 0.16, 1.28 + (i % 2) * 0.08, 4.85 - i * 0.2)
       t.rotation.z = [-0.12, 0.08, -0.05][i]
@@ -1508,4 +1512,34 @@ function makeKeyboard(o: { width: number; depth: number; body: string; caps: str
   inst.receiveShadow = true
   group.add(inst)
   return { group, glow }
+}
+
+/** Casquette New York bleu marine, accrochée par l'arrière : on voit la face avec le « NY ». */
+function makeNyCap(x: number, y: number) {
+  const g = new THREE.Group()
+  const navy = mat('#1b2440', { rough: 0.85 })
+  const crown = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), navy)
+  // le dôme : bombé vers nous (y local → z après rotation), un peu plus haut que profond
+  crown.scale.set(1, 0.55, 0.8)
+  crown.rotation.x = Math.PI / 2
+  crown.castShadow = true
+  g.add(crown)
+  // le bouton sur le dessus et la visière
+  g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 8), navy), 0, 0.15, 0.03))
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.018, 24, 1, false, Math.PI * 0.5, Math.PI), navy)
+  brim.scale.set(1, 1, 0.75)
+  brim.position.set(0, -0.16, 0.06)
+  brim.rotation.x = 0.35
+  brim.castShadow = true
+  g.add(brim)
+  // le « NY » brodé
+  const logo = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.17, 0.15),
+    new THREE.MeshStandardMaterial({ map: T.nyLogoTexture(), transparent: true, roughness: 0.8 }),
+  )
+  logo.position.set(0, 0.0, 0.116)
+  g.add(logo)
+  g.add(at(cyl(0.008, 0.008, 0.06, mat('#c9c6cf', { metal: 0.8 }), 6), 0, 0.1, 0.03).rotateX(Math.PI / 2))
+  g.position.set(x, y, 0.13)
+  return g
 }

@@ -1181,6 +1181,18 @@ export function ticketTexture(i: number) {
   })
 }
 
+/** Le « NY » brodé de la casquette (lettres blanches, sans logo copié). */
+export function nyLogoTexture() {
+  return canvas(160, 140, (g, w, h) => {
+    g.clearRect(0, 0, w, h)
+    g.fillStyle = '#f4f1ea'
+    g.textAlign = 'center'
+    g.font = 'italic bold 96px "Instrument Serif"'
+    g.fillText('N', w / 2 - 14, h * 0.74)
+    g.fillText('Y', w / 2 + 18, h * 0.86)
+  })
+}
+
 export function bookSpineColors() {
   return ['#2a3f6b', '#e9e4dc', '#c23a2a', '#1f1f24', '#e3b13c', '#3a6b4c', '#f1e8f7', '#6b3a7a', '#2c2c38', '#d4cfc6']
 }

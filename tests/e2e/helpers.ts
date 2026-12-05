@@ -31,6 +31,8 @@ export async function enter(page: Page, path = '/') {
 export const settled = (page: Page) =>
   page.waitForFunction(() => {
     const s = window.__126.stage
+    // en pause (pendant la plongée), la caméra est figée : on la considère posée
+    if (s.running === false) return true
     return Math.abs(s.azTarget - s.azimuth) < 0.002 && Math.abs(s.zoomTarget - s.zoom) < 0.002 && Math.abs(s.velocity) < 0.0005
   })
 
