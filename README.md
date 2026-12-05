@@ -31,7 +31,7 @@ La CI GitHub Actions (`.github/workflows/ci.yml`) lance `check` à chaque push e
 
 - **Unitaires** (`tests/unit`) : les transitions du store (jouer, changer, ranger un vinyle, contact, lumière, son, ambiances, Moustache), la validité des projets (slugs, liens, couleurs, pochettes), la tracklist générée (ordre, liens, échappement HTML), les murs qui se baissent selon l'angle.
 - **Smoke** (`tests/e2e/smoke.spec.ts`) : la page charge sans erreur, la tracklist est dans le HTML, marche sans JavaScript et s'affiche d'office en animations réduites.
-- **End to end** (`tests/e2e/parcours.spec.ts`) : vinyle → platine → plongée dans le site (chargé dans l'écran) → retour, lien direct, bouton retour du navigateur, pochette vide → contact, lumière, Moustache, Échap, batterie au clavier, plongée plein écran sur mobile, cordes qui ne saturent pas, et aucune pochette cachée depuis la vue d'accueil.
+- **End to end** (`tests/e2e/parcours.spec.ts`) : vinyle → platine → la pochette s'ouvre (aperçu chargé, description, bouton) → retour, lien direct, bouton retour du navigateur, pochette vide → contact, lumière, Moustache, Échap, batterie au clavier, pochette ouverte de haut en bas sur mobile, cordes qui ne saturent pas, et aucune pochette cachée depuis la vue d'accueil.
 
 La 3D tourne en WebGL logiciel dans les tests : c'est lent, mais ça marche sans carte graphique (CI comprise).
 

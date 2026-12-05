@@ -69,9 +69,9 @@ export const waitForPanel = (page: Page, panel: 'none' | 'project' | 'contact') 
 /** Les vraies erreurs (on ignore les avertissements de performance du WebGL logiciel). */
 export const realErrors = (errors: string[]) => errors.filter((e) => !/GL Driver|GPU stall|swiftshader/i.test(e))
 
-/** Attend que la plongée soit ouverte : le disque est posé et l'écran a envahi la fenêtre. */
-export const waitForPortal = async (page: Page) => {
+/** Attend que la pochette soit ouverte : le disque est posé, la pochette est au centre et dépliée. */
+export const waitForSleeve = async (page: Page) => {
   await waitForPanel(page, 'project')
-  await expect(page.locator('#portal')).toHaveClass(/\bon\b/)
+  await expect(page.locator('#sleeve')).toHaveClass(/\bopen\b/)
   await page.waitForTimeout(1100) // la fin de l'ouverture
 }

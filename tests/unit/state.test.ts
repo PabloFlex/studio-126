@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AMBIANCES, CAT_LINES, createStudioStore, slugFromPath, terminalLines } from '../../src/state'
+import { AMBIANCES, CAT_LINES, createStudioStore, slugFromPath } from '../../src/state'
 
 describe('jouer un vinyle', () => {
   it('pose le disque puis ouvre la fiche une fois le saphir posé', () => {
@@ -139,16 +139,4 @@ describe('liens /piste', () => {
     ['/autre/daphne', null],
     ['/piste/daphne/extra', null],
   ])('%s → %s', (path, slug) => expect(slugFromPath(path)).toBe(slug))
-})
-
-it('le terminal de la fiche reprend les infos du projet', () => {
-  const t = terminalLines({ slug: 'x', client: 'Client', concept: 'un objet', stack: ['Next.js', 'Three.js'], year: 2026 })
-  expect(t.split('\n')).toEqual([
-    '> play x.flac',
-    '  client ........ Client',
-    '  concept ....... un objet',
-    '  stack ......... next.js · three.js',
-    '  année ......... 2026',
-    '  ▶ en ligne',
-  ])
 })

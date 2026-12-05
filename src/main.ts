@@ -6,7 +6,7 @@ import { buildRoom, S, type Room, type DrumId } from './scene/room'
 import { Stage, type Hit } from './scene/stage'
 import { drawCodeScreen, drawDawScreen, drawProjectScreen } from './scene/textures'
 import { ease, lerp, tween, wait } from './scene/helpers'
-import { AMBIANCES, createStudioStore, slugFromPath, terminalLines, type Panel } from './state'
+import { AMBIANCES, createStudioStore, slugFromPath, type Panel } from './state'
 
 // L'état du site (disque en cours, fiche ouverte, son, lumière, ambiance…) vit dans un store zustand.
 const store = createStudioStore()
@@ -27,15 +27,22 @@ const ui = {
   hint: $('hint'),
   tooltip: $('tooltip'),
   toast: $('toast'),
-  portal: $('portal'),
-  portalFrame: $<HTMLIFrameElement>('portal-frame'),
-  portalCover: $<HTMLImageElement>('portal-cover'),
-  portalTerm: $('portal-term'),
-  portalSide: $('portal-side'),
-  portalTitle: $('portal-title'),
-  portalConcept: $('portal-concept'),
-  portalOpen: $<HTMLAnchorElement>('portal-open'),
-  portalClose: $('portal-close'),
+  sleeve: $('sleeve'),
+  gatefold: document.querySelector<HTMLElement>('#sleeve .gatefold')!,
+  sleeveCover: $<HTMLImageElement>('sleeve-cover'),
+  sleeveCoverBlur: $<HTMLImageElement>('sleeve-cover-blur'),
+  sleeveFrame: $<HTMLIFrameElement>('sleeve-frame'),
+  sleevePreview: $<HTMLAnchorElement>('sleeve-preview'),
+  sleeveUrl: $('sleeve-url'),
+  sleeveSide: $('sleeve-side'),
+  sleeveKind: $('sleeve-kind'),
+  sleeveYear: $('sleeve-year'),
+  sleeveTitle: $('sleeve-title'),
+  sleevePitch: $('sleeve-pitch'),
+  sleeveHighlights: $('sleeve-highlights'),
+  sleeveStack: $('sleeve-stack'),
+  sleeveCta: $<HTMLAnchorElement>('sleeve-cta'),
+  sleeveClose: $('sleeve-close'),
   contact: $('contact'),
   contactClose: $('contact-close'),
   contactMail: $<HTMLAnchorElement>('contact-mail'),
@@ -418,7 +425,7 @@ function wire(s: Stage, room: Room) {
     if (body.classList.contains('intro') || st().light) return
     if ((e.target as HTMLElement).closest('a,button,input,textarea')) return
     if (e.code === 'Escape') return closePanels()
-    if (st().panel === 'project') return // dans un site, le clavier est à lui
+    if (st().panel === 'project') return // pochette ouverte : pas de batterie au clavier
     const d = DRUM_KEYS[e.code]
     if (d && !e.repeat) {
       e.preventDefault()
@@ -426,10 +433,12 @@ function wire(s: Stage, room: Room) {
     }
   })
 
-  ui.portalClose.addEventListener('click', () => closePanels())
-  ui.portalFrame.addEventListener('load', () => {
-    if (ui.portalFrame.src && ui.portalFrame.src !== 'about:blank') ui.portal.classList.add('loaded')
+  ui.sleeveClose.addEventListener('click', () => closePanels())
+  ui.sleeve.querySelector('.sleeve-backdrop')!.addEventListener('click', () => closePanels())
+  ui.sleeveFrame.addEventListener('load', () => {
+    if (ui.sleeveFrame.src && ui.sleeveFrame.src !== 'about:blank') ui.sleeve.classList.add('loaded')
   })
+  addEventListener('resize', () => st().panel === 'project' && fitPreview())
   ui.contactClose.addEventListener('click', () => st().closeContact())
   addEventListener('popstate', () => {
     const i = vinylForPath(room, location.pathname)
@@ -547,7 +556,7 @@ function wire(s: Stage, room: Room) {
 
   // première visite : on souffle l'astuce de la batterie
   setTimeout(() => {
-    if (!st().light && !touch && !ui.toast.classList.contains('on')) toast('La batterie est branchée. Espace pour la grosse caisse, F pour la caisse claire.', 4200)
+    if (!st().light && st().panel === 'none' && !touch && !ui.toast.classList.contains('on')) toast('La batterie est branchée. Espace pour la grosse caisse, F pour la caisse claire.', 4200)
   }, 14000)
 }
 
@@ -590,7 +599,6 @@ function liftSleeve(i: number, k: number) {
 }
 
 const VIEW_HOME = -Math.PI / 4
-const VIEW_DESK = (-3 * Math.PI) / 4
 
 function vinylForPath(room: Room, pathname: string) {
   const slug = slugFromPath(pathname)
@@ -599,7 +607,6 @@ function vinylForPath(room: Room, pathname: string) {
 
 async function playVinyl(i: number, push = true) {
   if (!stage) return
-  const s = stage
   const room = roomRef
   const v = room.vinyls[i]
   const p = v.project
@@ -607,7 +614,7 @@ async function playVinyl(i: number, push = true) {
   const began = st().beginPlay(i)
   if (!began) return
   if (began.previous !== null) {
-    await exitPortal()
+    await closeSleeve()
     await returnDisc(began.previous, true)
   }
   if (push) history.pushState({}, '', `/piste/${p.slug}`)
@@ -628,7 +635,6 @@ async function playVinyl(i: number, push = true) {
   })
 
   // 2. il vole jusqu'à la platine, et la caméra se tourne vers le bureau
-  s.setView(VIEW_DESK, 0.6, touch ? 1.15 : 1.3)
   const from = disc.position.clone()
   const to = new THREE.Vector3()
   room.turntable.platter.getWorldPosition(to)
@@ -646,8 +652,8 @@ async function playVinyl(i: number, push = true) {
   if (touch && 'vibrate' in navigator) navigator.vibrate([10, 40, 10])
   audio.jingle(p.jingle.wave, p.jingle.notes)
   st().landed()
-  // 4. la plongée dans l'écran, jusque dans le site
-  await enterPortal(p, v.cover)
+  // 4. la pochette sort du mur et s'ouvre : aperçu du site, notes de pochette, bouton
+  await openSleeve(p, v)
 }
 
 async function returnDisc(i: number, quick = false) {
@@ -675,99 +681,110 @@ async function returnDisc(i: number, quick = false) {
 }
 
 // ---------------------------------------------------------------------------
-// La plongée : la caméra entre dans l'écran du bureau gaming, l'écran s'ouvre
-// sur toute la fenêtre, et on est dans le site du projet, en direct.
+// La pochette ouverte : elle sort du mur, vient au centre et s'ouvre comme un
+// album gatefold. À gauche l'aperçu du site en direct, à droite les notes de
+// pochette et le bouton pour visiter le site.
 // ---------------------------------------------------------------------------
-const VIEW_SCREEN = Math.PI // face à l'écran du bureau gaming
 
-/** Rectangle à l'écran (en pixels) de la dalle du bureau gaming. */
-function screenRect() {
-  const scr = roomRef.codeScreen
-  const geo = scr.geometry as THREE.PlaneGeometry
-  const { width: w, height: h } = geo.parameters
+/** Centre et taille à l'écran (px) de la pochette accrochée au mur. */
+function sleeveOnWall(v: Room['vinyls'][number]) {
+  const half = 0.525
   const pts = [
-    [-w / 2, -h / 2],
-    [w / 2, -h / 2],
-    [-w / 2, h / 2],
-    [w / 2, h / 2],
-  ].map(([x, y]) => scr.localToWorld(new THREE.Vector3(x, y, 0)).project(stage!.camera))
+    [-half, -half],
+    [half, -half],
+    [-half, half],
+    [half, half],
+  ].map(([x, y]) => v.sleeve.localToWorld(new THREE.Vector3(x, y, 0.02)).project(stage!.camera))
   const xs = pts.map((p) => ((p.x + 1) / 2) * innerWidth)
   const ys = pts.map((p) => ((1 - p.y) / 2) * innerHeight)
-  const clamp = (v: number) => Math.max(0, v)
-  return {
-    t: clamp(Math.min(...ys)),
-    l: clamp(Math.min(...xs)),
-    b: clamp(innerHeight - Math.max(...ys)),
-    r: clamp(innerWidth - Math.max(...xs)),
-  }
+  const w = Math.max(...xs) - Math.min(...xs)
+  const h = Math.max(...ys) - Math.min(...ys)
+  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, size: Math.max(w, h) }
 }
 
-function setPortalRect(r: { t: number; l: number; b: number; r: number }) {
-  ui.portal.style.setProperty('--t', `${r.t}px`)
-  ui.portal.style.setProperty('--l', `${r.l}px`)
-  ui.portal.style.setProperty('--b', `${r.b}px`)
-  ui.portal.style.setProperty('--r', `${r.r}px`)
+/** Place la pochette fermée sur celle du mur (point de départ et d'arrivée du vol). */
+function placeOnWall(v: Room['vinyls'][number]) {
+  const narrow = matchMedia('(max-width: 640px)').matches
+  const P = narrow ? ui.gatefold.offsetWidth : ui.gatefold.offsetHeight // taille d'un volet
+  const r = sleeveOnWall(v)
+  ui.gatefold.style.setProperty('--x', `${r.x - innerWidth / 2}px`)
+  ui.gatefold.style.setProperty('--y', `${r.y - innerHeight / 2}px`)
+  ui.gatefold.style.setProperty('--s', String(Math.max(0.05, r.size / P)))
 }
 
-function fillPortal(p: Project, cover: THREE.Texture) {
-  ui.portalSide.textContent = p.side
-  ui.portalTitle.textContent = p.title
-  ui.portalConcept.textContent = `${p.kind} · ${p.concept}`
-  ui.portalOpen.href = p.url
-  ui.portal.style.setProperty('--accent', p.colors.accent === p.colors.ink ? '#e07a35' : p.colors.accent)
-  ui.portalCover.src = (cover.image as HTMLCanvasElement).toDataURL('image/jpeg', 0.85)
-  ui.portal.classList.remove('loaded')
-  ui.portalFrame.src = p.url
-  // pendant le chargement, le terminal tape les infos de la piste
-  const full = terminalLines(p)
-  const token = Symbol()
-  ;(ui.portalTerm as unknown as { _t: symbol })._t = token
-  const t0 = performance.now()
-  const type = () => {
-    if ((ui.portalTerm as unknown as { _t: symbol })._t !== token) return
-    const n = reducedMotion ? full.length : Math.min(full.length, Math.floor((performance.now() - t0) / 14))
-    ui.portalTerm.textContent = full.slice(0, n)
-    if (n < full.length) requestAnimationFrame(type)
-  }
-  type()
+function centerSleeve() {
+  ui.gatefold.style.setProperty('--x', '0px')
+  ui.gatefold.style.setProperty('--y', '0px')
+  ui.gatefold.style.setProperty('--s', '1')
 }
 
-async function enterPortal(p: Project, cover: THREE.Texture) {
-  const s = stage!
-  fillPortal(p, cover)
-  // la caméra se met face à l'écran et plonge dedans
-  const screenCenter = new THREE.Vector3()
-  roomRef.codeScreen.getWorldPosition(screenCenter)
-  const t0 = s.target.clone()
-  s.setView(VIEW_SCREEN, 0.18, touch ? 4.5 : 5.5)
-  await tween(reducedMotion ? 0.01 : 0.9, (k) => s.target.lerpVectors(t0, screenCenter, k), ease.inOut)
-  if (st().panel !== 'project') return // fermé entre-temps
-  // l'écran s'ouvre sur toute la fenêtre
-  setPortalRect(screenRect())
-  void ui.portal.offsetWidth // applique la position de départ avant la transition
-  body.classList.add('portal-open')
-  ui.portal.setAttribute('aria-hidden', 'false')
-  ui.portal.classList.add('on')
-  if (!reducedMotion) ui.portal.classList.add('warp')
-  await wait(reducedMotion ? 0.2 : 0.95)
-  ui.portal.classList.remove('warp')
-  if (st().panel === 'project') s.pause(true) // la pièce se repose pendant qu'on visite le site
-  ui.portalClose.focus({ preventScroll: true })
+/** L'iframe est rendue à 1280 px de large puis réduite à la taille de la fenêtre d'aperçu. */
+function fitPreview() {
+  const view = ui.sleeve.querySelector<HTMLElement>('.browser-view')!
+  const k = view.clientWidth / 1280
+  if (!k) return
+  ui.sleeveFrame.style.setProperty('--k', String(k))
+  ui.sleeveFrame.style.setProperty('--fh', `${view.clientHeight / k}px`)
 }
 
-async function exitPortal() {
-  if (!ui.portal.classList.contains('on')) return
-  const s = stage!
-  s.pause(false)
-  setPortalRect(screenRect())
-  ui.portal.classList.remove('on')
-  ui.portal.setAttribute('aria-hidden', 'true')
-  body.classList.remove('portal-open')
-  await wait(reducedMotion ? 0.2 : 0.95)
-  ui.portalFrame.src = 'about:blank' // on arrête le site
-  ui.portal.classList.remove('loaded')
-  const t0 = s.target.clone()
-  tween(0.9, (k) => s.target.lerpVectors(t0, HOME_TARGET, k), ease.inOut)
+function fillSleeve(p: Project, cover: THREE.Texture) {
+  const img = (cover.image as HTMLCanvasElement).toDataURL('image/jpeg', 0.88)
+  ui.sleeveCover.src = img
+  ui.sleeveCoverBlur.src = img
+  ui.sleeveSide.textContent = p.side
+  ui.sleeveKind.textContent = p.kind
+  ui.sleeveYear.textContent = String(p.year)
+  ui.sleeveTitle.innerHTML = p.title.replace(/(\S+)$/, '<em>$1</em>')
+  ui.sleevePitch.textContent = p.pitch
+  ui.sleeveHighlights.innerHTML = p.highlights.map((h) => `<li>${h}</li>`).join('')
+  ui.sleeveStack.textContent = p.stack.join(' · ')
+  ui.sleeveCta.href = p.url
+  ui.sleevePreview.href = p.url
+  ui.sleeveUrl.textContent = new URL(p.url).host
+  const accent = p.colors.accent === p.colors.ink && p.colors.bg !== '#f3f3f0' ? '#e07a35' : p.colors.accent
+  ui.sleeve.style.setProperty('--accent', accent)
+  ui.sleeve.classList.remove('loaded')
+  ui.sleeveFrame.src = p.url
+}
+
+async function openSleeve(p: Project, v: Room['vinyls'][number]) {
+  fillSleeve(p, v.cover)
+  // départ : la pochette fermée, posée sur celle du mur
+  ui.gatefold.style.transition = 'none'
+  placeOnWall(v)
+  void ui.gatefold.offsetWidth
+  ui.gatefold.style.transition = ''
+  body.classList.add('sleeve-open')
+  ui.sleeve.setAttribute('aria-hidden', 'false')
+  ui.sleeve.classList.add('on')
+  // elle vient au centre…
+  centerSleeve()
+  await wait(reducedMotion ? 0.05 : 0.7)
+  if (st().panel !== 'project') return
+  // … et s'ouvre
+  ui.sleeve.classList.add('open')
+  fitPreview()
+  await wait(reducedMotion ? 0.05 : 0.9)
+  fitPreview()
+  if (st().panel === 'project') stage?.pause(true) // la pièce se repose derrière la pochette
+  ui.sleeveCta.focus({ preventScroll: true })
+}
+
+async function closeSleeve() {
+  if (!ui.sleeve.classList.contains('on')) return
+  stage?.pause(false)
+  const i = st().playing
+  // elle se referme…
+  ui.sleeve.classList.remove('open')
+  await wait(reducedMotion ? 0.05 : 0.75)
+  // … et retourne au mur
+  if (i !== null) placeOnWall(roomRef.vinyls[i])
+  ui.sleeve.classList.remove('on')
+  ui.sleeve.setAttribute('aria-hidden', 'true')
+  body.classList.remove('sleeve-open')
+  await wait(reducedMotion ? 0.05 : 0.6)
+  ui.sleeveFrame.src = 'about:blank'
+  ui.sleeve.classList.remove('loaded')
 }
 
 const HOME_TARGET = new THREE.Vector3(0, 1.6, 0)
@@ -782,8 +799,9 @@ async function closePanels(push = true, all = false) {
   if (i === null) return
   document.title = 'Studio 126 · Dev créatif, codé la nuit'
   if (push && location.pathname !== '/') history.pushState({}, '', '/')
-  await exitPortal()
+  await closeSleeve()
   stage?.setView(VIEW_HOME, 0.62, stage.homeZoom)
+  if (stage) stage.target.copy(HOME_TARGET)
   await returnDisc(i)
   st().returned()
 }

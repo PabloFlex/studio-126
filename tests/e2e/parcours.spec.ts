@@ -1,48 +1,55 @@
 import { expect, test } from '@playwright/test'
 import { PROJECTS } from '../../src/data/projects'
-import { enter, press, realErrors, settled, state, waitForPanel, waitForPortal } from './helpers'
+import { enter, press, realErrors, settled, state, waitForPanel, waitForSleeve } from './helpers'
 
-test('un vinyle : le disque part sur la platine, on plonge dans le site, puis on revient', async ({ page }) => {
+test('un vinyle : le disque part sur la platine, la pochette s’ouvre (aperçu, description, bouton), puis on la range', async ({ page }) => {
   const errors = await enter(page)
   const p = PROJECTS[1]
   await press(page, 'vinyl:1')
-  await waitForPortal(page)
+  await waitForSleeve(page)
   await expect(page).toHaveURL(new RegExp(`/piste/${p.slug}`))
   await expect(page).toHaveTitle(new RegExp(p.title))
-  await expect(page.locator('#portal')).toHaveAttribute('aria-hidden', 'false')
-  await expect(page.locator('#portal-title')).toHaveText(p.title)
-  await expect(page.locator('#portal-side')).toHaveText(p.side)
-  await expect(page.locator('#portal-term')).toContainText(`play ${p.slug}.flac`)
-  await expect(page.locator('#portal-open')).toHaveAttribute('href', p.url)
-  // le vrai site est chargé dans l'écran
-  await expect(page.locator('#portal-frame')).toHaveAttribute('src', new RegExp(new URL(p.url).host))
-  await expect(page.frameLocator('#portal-frame').locator('h1')).toHaveText(p.title)
-  await expect(page.locator('#portal')).toHaveClass(/loaded/)
+  await expect(page.locator('#sleeve')).toHaveAttribute('aria-hidden', 'false')
+  // les notes de pochette
+  await expect(page.locator('#sleeve-title')).toHaveText(p.title)
+  await expect(page.locator('#sleeve-side')).toHaveText(p.side)
+  await expect(page.locator('#sleeve-pitch')).toHaveText(p.pitch)
+  await expect(page.locator('#sleeve-highlights li')).toHaveCount(p.highlights.length)
+  // le bouton de redirection, bien visible
+  const cta = page.locator('#sleeve-cta')
+  await expect(cta).toBeVisible()
+  await expect(cta).toHaveAttribute('href', p.url)
+  await expect(cta).toHaveAttribute('target', '_blank')
+  // l'aperçu : le vrai site, chargé dans la fenêtre de navigateur de la pochette
+  await expect(page.locator('#sleeve-preview')).toHaveAttribute('href', p.url)
+  await expect(page.locator('#sleeve-frame')).toHaveAttribute('src', new RegExp(new URL(p.url).host))
+  await expect(page.frameLocator('#sleeve-frame').locator('h1')).toHaveText(p.title)
+  await expect(page.locator('#sleeve')).toHaveClass(/loaded/)
   expect(await state(page)).toMatchObject({ playing: 1, panel: 'project' })
 
-  await page.locator('#portal-close').click()
+  await page.locator('#sleeve-close').click()
   await page.waitForFunction(() => window.__126.store.getState().playing === null)
   await expect(page).toHaveURL(/\/(\?debug)?$/)
   await settled(page)
-  await expect(page.locator('#portal')).toHaveAttribute('aria-hidden', 'true')
-  await expect(page.locator('#portal-frame')).toHaveAttribute('src', 'about:blank')
+  await expect(page.locator('#sleeve')).toHaveAttribute('aria-hidden', 'true')
+  await expect(page.locator('#sleeve-frame')).toHaveAttribute('src', 'about:blank')
   expect(realErrors(errors)).toEqual([])
 })
 
 test('lien direct vers une piste : la fiche s’ouvre toute seule', async ({ page }) => {
   const p = PROJECTS[0]
   await enter(page, `/piste/${p.slug}`)
-  await waitForPortal(page)
-  await expect(page.locator('#portal-title')).toHaveText(p.title)
+  await waitForSleeve(page)
+  await expect(page.locator('#sleeve-title')).toHaveText(p.title)
 })
 
 test('le bouton retour du navigateur range le disque', async ({ page }) => {
   await enter(page)
   await press(page, 'vinyl:0')
-  await waitForPortal(page)
+  await waitForSleeve(page)
   await page.goBack()
   await page.waitForFunction(() => window.__126.store.getState().playing === null)
-  await expect(page.locator('#portal')).toHaveAttribute('aria-hidden', 'true')
+  await expect(page.locator('#sleeve')).toHaveAttribute('aria-hidden', 'true')
 })
 
 test('la pochette « ta pochette ici ? » ouvre le contact', async ({ page }) => {
@@ -80,8 +87,8 @@ test.describe('ordinateur uniquement', () => {
   test('Échap range le disque', async ({ page }) => {
     await enter(page)
     await press(page, 'vinyl:2')
-    await waitForPortal(page)
-    await page.locator('#portal-title').click() // le focus reste dans la page (pas dans le site)
+    await waitForSleeve(page)
+    await page.locator('#sleeve-title').click() // le focus quitte le bouton
     await page.keyboard.press('Escape')
     await page.waitForFunction(() => window.__126.store.getState().playing === null)
   })
@@ -100,16 +107,21 @@ test.describe('ordinateur uniquement', () => {
 test.describe('mobile uniquement', () => {
   test.skip(({ isMobile }) => !isMobile, 'mise en page téléphone')
 
-  test('la plongée occupe tout l’écran du téléphone, la barre reste en bas', async ({ page }) => {
+  test('sur téléphone, la pochette s’ouvre de haut en bas et tient dans l’écran', async ({ page }) => {
     await enter(page)
     await press(page, 'vinyl:0')
-    await waitForPortal(page)
+    await waitForSleeve(page)
     const vp = page.viewportSize()!
-    const box = await page.locator('#portal').boundingBox()
-    expect(box).toMatchObject({ x: 0, y: 0, width: vp.width, height: vp.height })
-    const bar = await page.locator('.portal-bar').boundingBox()
-    expect(Math.round(bar!.y + bar!.height)).toBeGreaterThanOrEqual(vp.height - 2)
-    await expect(page.locator('#portal-close')).toBeVisible()
+    const fold = await page.locator('#sleeve .gatefold').boundingBox()
+    expect(fold!.x).toBeGreaterThanOrEqual(-1)
+    expect(fold!.y).toBeGreaterThanOrEqual(-1)
+    expect(fold!.x + fold!.width).toBeLessThanOrEqual(vp.width + 1)
+    expect(fold!.y + fold!.height).toBeLessThanOrEqual(vp.height + 1)
+    // l'aperçu en haut, les notes et le bouton en dessous
+    const preview = await page.locator('#sleeve-preview').boundingBox()
+    const cta = await page.locator('#sleeve-cta').boundingBox()
+    expect(preview!.y).toBeLessThan(cta!.y)
+    await expect(page.locator('#sleeve-cta')).toBeInViewport()
   })
 })
 

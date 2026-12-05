@@ -39,31 +39,34 @@
     <div id="tooltip" role="status" aria-live="polite"></div>
     <div id="toast" role="status" aria-live="polite"></div>
 
-    <!-- La plongée : on entre dans le site du projet, en direct -->
-    <section id="portal" aria-hidden="true" aria-labelledby="portal-title">
-      <div id="portal-loading">
-        <img id="portal-cover" alt="" />
-        <pre id="portal-term" class="term"></pre>
-      </div>
-      <iframe
-        id="portal-frame"
-        title="Aperçu du site"
-        referrerpolicy="no-referrer"
-        sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-pointer-lock"
-        allow="autoplay; fullscreen; gyroscope; accelerometer"
-      ></iframe>
-      <div class="portal-scan" aria-hidden="true"></div>
-      <footer class="portal-bar">
-        <div id="portal-disc" class="portal-disc" aria-hidden="true"></div>
-        <div class="portal-id">
-          <span id="portal-side" class="portal-side"></span>
-          <h2 id="portal-title"></h2>
-          <span id="portal-concept" class="portal-concept"></span>
+    <!-- La pochette ouverte : un album gatefold, l'aperçu du site à gauche, les notes de pochette à droite -->
+    <section id="sleeve" aria-hidden="true" aria-labelledby="sleeve-title">
+      <div class="sleeve-backdrop"></div>
+      <div class="gatefold">
+        <article class="liner">
+          <p class="liner-kicker"><span id="sleeve-side"></span><span id="sleeve-kind"></span><span id="sleeve-year"></span></p>
+          <h2 id="sleeve-title"></h2>
+          <p id="sleeve-pitch"></p>
+          <ul id="sleeve-highlights"></ul>
+          <p id="sleeve-stack" class="liner-stack"></p>
+          <a id="sleeve-cta" class="sleeve-cta" href="#" target="_blank" rel="noopener">Visiter le site <span aria-hidden="true">↗</span></a>
+          <button id="sleeve-close" class="ghost-btn liner-close" type="button">← ranger le disque</button>
+        </article>
+        <div class="flap">
+          <div class="flap-front"><img id="sleeve-cover" alt="" /></div>
+          <div class="flap-back">
+            <a id="sleeve-preview" class="browser" href="#" target="_blank" rel="noopener" aria-label="Ouvrir le site dans un nouvel onglet">
+              <span class="browser-bar"><i></i><i></i><i></i><span id="sleeve-url"></span></span>
+              <span class="browser-view">
+                <img id="sleeve-cover-blur" alt="" />
+                <iframe id="sleeve-frame" title="Aperçu du site" tabindex="-1" referrerpolicy="no-referrer"
+                  sandbox="allow-scripts allow-same-origin" loading="eager"></iframe>
+              </span>
+            </a>
+            <p class="preview-hint">aperçu en direct · clique pour l’ouvrir</p>
+          </div>
         </div>
-        <div class="portal-progress" aria-hidden="true"><span></span></div>
-        <a id="portal-open" class="portal-btn" href="#" target="_blank" rel="noopener">ouvrir ↗</a>
-        <button id="portal-close" class="portal-btn primary" type="button">⏏ revenir au 126</button>
-      </footer>
+      </div>
     </section>
 
     <!-- Contact (le tableau blanc) -->

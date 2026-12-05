@@ -127,15 +127,3 @@ export type StudioStore = ReturnType<typeof createStudioStore>
 export function slugFromPath(pathname: string): string | null {
   return pathname.match(/^\/piste\/([\w-]+)\/?$/)?.[1] ?? null
 }
-
-/** Texte du terminal de la fiche projet. */
-export function terminalLines(p: { slug: string; client: string; concept: string; stack: string[]; year: number }) {
-  return [
-    `> play ${p.slug}.flac`,
-    `  client ........ ${p.client}`,
-    `  concept ....... ${p.concept}`,
-    `  stack ......... ${p.stack.join(' · ').toLowerCase()}`,
-    `  année ......... ${p.year}`,
-    `  ▶ en ligne`,
-  ].join('\n')
-}
