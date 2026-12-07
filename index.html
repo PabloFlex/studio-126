@@ -47,9 +47,18 @@
         <article class="liner">
           <p class="liner-kicker"><span id="sleeve-side"></span><span id="sleeve-kind"></span><span id="sleeve-year"></span></p>
           <h2 id="sleeve-title"></h2>
-          <p id="sleeve-pitch"></p>
-          <ul id="sleeve-highlights"></ul>
-          <p id="sleeve-stack" class="liner-stack"></p>
+          <div class="liner-tabs" role="tablist" aria-label="Notes de pochette">
+            <button id="tab-notes" class="liner-tab" type="button" role="tab" aria-selected="true" aria-controls="sleeve-notes">Le projet</button>
+            <button id="tab-specs" class="liner-tab" type="button" role="tab" aria-selected="false" aria-controls="sleeve-specs" tabindex="-1">Fiche technique</button>
+          </div>
+          <div class="liner-body">
+            <div id="sleeve-notes" role="tabpanel" aria-labelledby="tab-notes">
+              <p id="sleeve-pitch"></p>
+              <ul id="sleeve-highlights"></ul>
+              <p id="sleeve-stack" class="liner-stack"></p>
+            </div>
+            <div id="sleeve-specs" class="specs" role="tabpanel" aria-labelledby="tab-specs" hidden></div>
+          </div>
           <a id="sleeve-cta" class="sleeve-cta" href="#" target="_blank" rel="noopener">Visiter le site <span aria-hidden="true">↗</span></a>
           <button id="sleeve-close" class="ghost-btn liner-close" type="button">← ranger le disque</button>
         </article>

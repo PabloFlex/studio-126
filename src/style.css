@@ -226,7 +226,7 @@ body.intro #hint, body.light-on #hint, body.panel-open #hint { opacity: 0; }
 /* les notes de pochette */
 .liner {
   z-index: 1;
-  position: absolute; left: 50%; top: 0; width: 50%; height: 100%; overflow-y: auto;
+  position: absolute; left: 50%; top: 0; width: 50%; height: 100%; overflow: hidden;
   padding: clamp(18px, 3vw, 34px); border-radius: 4px;
   background: var(--paper, #f3ede2); color: #241a2e;
   box-shadow: 0 30px 80px rgba(0, 0, 0, .45), inset 24px 0 30px -24px rgba(0, 0, 0, .3);
@@ -242,12 +242,32 @@ body.intro #hint, body.light-on #hint, body.panel-open #hint { opacity: 0; }
 #sleeve-highlights li::before { content: '▸'; position: absolute; left: 0; color: var(--accent, #e07a35); }
 .liner-stack { margin: 0 0 18px; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #7a6a88; }
 .sleeve-cta {
-  margin-top: auto; display: flex; justify-content: center; align-items: center; gap: 8px;
+  margin-top: auto; flex-shrink: 0; display: flex; justify-content: center; align-items: center; gap: 8px;
   padding: 15px 20px; border-radius: 999px; text-decoration: none;
   background: var(--accent, #e07a35); color: #fff; font-weight: 600; font-size: 15px; letter-spacing: .03em;
   box-shadow: 0 10px 24px rgba(0, 0, 0, .2); transition: transform .18s var(--ease), filter .18s var(--ease);
 }
 .sleeve-cta:hover { transform: translateY(-2px); filter: brightness(1.08); }
+.liner-tabs { display: flex; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid rgba(36, 26, 46, .18); }
+.liner-tab {
+  position: relative; padding: 8px 2px 9px; margin-right: 16px; border: 0; background: none; cursor: pointer;
+  font: 500 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #8a7a98;
+}
+.liner-tab[aria-selected='true'] { color: #241a2e; }
+.liner-tab[aria-selected='true']::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent, #e07a35); }
+.liner-tab:focus-visible { outline: 2px solid var(--accent, #e07a35); outline-offset: 2px; }
+.liner-body { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px 14px 0; padding-right: 6px; scrollbar-width: thin; }
+/* la fiche technique : des crédits au dos d'une pochette */
+.specs { font-size: 12px; line-height: 1.5; color: #3d3049; }
+.spec { margin: 0 0 14px; }
+.spec h4 { margin: 0 0 6px; font: 600 10px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--accent, #e07a35); }
+.spec dl { margin: 0; }
+.spec-row { display: grid; grid-template-columns: 7.5em 1fr; gap: 10px; padding: 4px 0; border-bottom: 1px dotted rgba(36, 26, 46, .2); }
+.spec dt { font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: #7a6a88; padding-top: 1px; }
+.spec dd { margin: 0; }
+.spec ul { list-style: none; margin: 0; padding: 0; }
+.spec li { position: relative; padding-left: 14px; margin-bottom: 4px; }
+.spec li::before { content: '—'; position: absolute; left: 0; color: #a898b6; }
 .liner-close { align-self: center; margin-top: 10px; color: #6b5a78; }
 body.sleeve-open #hint { opacity: 0; }
 
@@ -293,6 +313,10 @@ body.light-on .logo { color: #241a2e; text-shadow: none; }
 .track-year { font-size: 13px; color: #7a6a88; }
 .track-link { grid-column: 2; justify-self: start; font-size: 13px; color: #241a2e; }
 .track-link:hover { color: var(--orange-brule); }
+.track-specs { margin-top: 10px; }
+.track-specs summary { cursor: pointer; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #241a2e; }
+.track-specs summary:hover { color: var(--orange-brule); }
+.track-specs .specs { --accent: var(--orange-brule); margin-top: 12px; padding: 16px 18px 4px; background: rgba(255, 255, 255, .45); border-radius: 6px; font-size: 13px; }
 .tracklist-contact { margin-top: 48px; font-family: var(--hand); font-size: 30px; }
 
 @media (max-width: 640px) {
@@ -315,6 +339,13 @@ body.light-on .logo { color: #241a2e; text-shadow: none; }
   #sleeve.out .record { transform: translateX(40%); }
   #sleeve-title { font-size: 26px; }
   #sleeve-highlights { display: none; }
+  .liner-tabs { margin-bottom: 8px; }
+  #sleeve-title { margin-bottom: 8px; }
+  .liner-body { margin-bottom: 10px; }
+  .spec-row { grid-template-columns: 1fr; gap: 0; }
+  .liner-close { margin-top: 6px; }
+  .liner { transition: top .45s var(--ease), height .45s var(--ease); }
+  #sleeve.specs .liner { z-index: 5; top: 0; height: 100%; border-radius: 4px; }
   .sleeve-cta { padding: 13px 16px; }
   #contact {
     top: auto; left: 0; width: 100%; max-height: 72vh;

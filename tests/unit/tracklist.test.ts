@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PROJECTS, type Project } from '../../src/data/projects'
-import { esc, tracklistHtml } from '../../src/data/tracklist'
+import { esc, specsHtml, tracklistHtml } from '../../src/data/tracklist'
 
 describe('la tracklist (version sans 3D)', () => {
   const html = tracklistHtml(PROJECTS, 'bonjour@exemple.fr')
@@ -19,6 +19,11 @@ describe('la tracklist (version sans 3D)', () => {
     expect([...positions].sort((a, b) => a - b)).toEqual(positions)
   })
 
+  it('donne la fiche technique de chaque projet, repliée', () => {
+    expect(html.match(/<details class="track-specs">/g)).toHaveLength(PROJECTS.length)
+    for (const p of PROJECTS) expect(html).toContain(esc(p.specs.tests[0]))
+  })
+
   it('met le mail de contact', () => {
     expect(html).toContain('href="mailto:bonjour@exemple.fr"')
   })
@@ -29,6 +34,22 @@ describe('la tracklist (version sans 3D)', () => {
     expect(out).not.toContain('<img')
     expect(out).toContain('&lt;img')
     expect(out).toContain('Tom &amp; &quot;Jerry&quot;')
+  })
+})
+
+describe('la fiche technique', () => {
+  it('a ses cinq rubriques et toute la stack', () => {
+    const p = PROJECTS[0]
+    const out = specsHtml(p)
+    for (const h of ['La stack', 'Contenus &amp; back-office', 'Hébergement', 'Tests &amp; qualité', 'Les choix'])
+      expect(out).toContain(`<h4>${h}</h4>`)
+    expect(out.match(/<div class="spec-row">/g)).toHaveLength(p.specs.stack.length)
+  })
+
+  it('échappe les données', () => {
+    const p = PROJECTS[0]
+    const evil = { ...p, specs: { ...p.specs, choices: ['<script>x</script>'] } } satisfies Project
+    expect(specsHtml(evil)).not.toContain('<script>')
   })
 })
 

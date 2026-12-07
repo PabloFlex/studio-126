@@ -37,7 +37,7 @@ La 3D tourne en WebGL logiciel dans les tests : c'est lent, mais ça marche sans
 
 ## Ajouter un projet
 
-1. Une entrée dans `src/data/projects.ts` (titre, concept, stack, lien, couleurs, jingle).
+1. Une entrée dans `src/data/projects.ts` (titre, concept, stack, lien, couleurs, jingle) et sa **fiche technique** (`specs` : stack par rôle avec les versions, contenus & back-office, hébergement, tests, choix techniques). Tout vient du repo du projet ; s'il n'y a pas de tests, on l'écrit. Un test unitaire refuse une fiche incomplète.
 2. Un dessin de pochette dans `src/scene/textures.ts` (objet `COVERS`, clé = `slug`). Sans dessin, la pochette « ta pochette ici ? » s'affiche.
 
 Le mur a 6 emplacements (2 rangées de 3). La tracklist (`Allumer la lumière`) est générée au build depuis la même liste.

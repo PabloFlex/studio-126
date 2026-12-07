@@ -1,6 +1,7 @@
 import './style.css'
 import * as THREE from 'three'
 import { CONTACT, type Project } from './data/projects'
+import { esc, specsHtml } from './data/tracklist'
 import { Audio, type DrumHit } from './audio'
 import { buildRoom, S, type Room, type DrumId } from './scene/room'
 import { Stage, type Hit } from './scene/stage'
@@ -41,6 +42,10 @@ const ui = {
   sleevePitch: $('sleeve-pitch'),
   sleeveHighlights: $('sleeve-highlights'),
   sleeveStack: $('sleeve-stack'),
+  sleeveNotes: $('sleeve-notes'),
+  sleeveSpecs: $('sleeve-specs'),
+  tabNotes: $<HTMLButtonElement>('tab-notes'),
+  tabSpecs: $<HTMLButtonElement>('tab-specs'),
   sleeveCta: $<HTMLAnchorElement>('sleeve-cta'),
   sleeveClose: $('sleeve-close'),
   contact: $('contact'),
@@ -442,6 +447,15 @@ function wire(s: Stage, room: Room) {
   })
 
   ui.sleeveClose.addEventListener('click', () => closePanels())
+  ui.tabNotes.addEventListener('click', () => showTab('notes'))
+  ui.tabSpecs.addEventListener('click', () => showTab('specs'))
+  for (const t of [ui.tabNotes, ui.tabSpecs])
+    t.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+      const next = t === ui.tabNotes ? ui.tabSpecs : ui.tabNotes
+      showTab(next === ui.tabSpecs ? 'specs' : 'notes')
+      next.focus()
+    })
   ui.sleeve.querySelector('.sleeve-backdrop')!.addEventListener('click', () => closePanels())
   ui.sleeveFrame.addEventListener('load', () => {
     if (ui.sleeveFrame.src && ui.sleeveFrame.src !== 'about:blank') ui.sleeve.classList.add('loaded')
@@ -685,6 +699,19 @@ function fitPreview() {
   ui.sleeveFrame.style.setProperty('--fh', `${view.clientHeight / k}px`)
 }
 
+/** Les deux faces des notes de pochette : le projet, puis la fiche technique. */
+function showTab(tab: 'notes' | 'specs') {
+  const specs = tab === 'specs'
+  ui.tabNotes.setAttribute('aria-selected', String(!specs))
+  ui.tabSpecs.setAttribute('aria-selected', String(specs))
+  ui.tabNotes.tabIndex = specs ? -1 : 0
+  ui.tabSpecs.tabIndex = specs ? 0 : -1
+  ui.sleeveNotes.hidden = specs
+  ui.sleeveSpecs.hidden = !specs
+  ui.sleeve.classList.toggle('specs', specs) // sur téléphone, la fiche prend toute la pochette
+  ui.sleeve.querySelector('.liner-body')!.scrollTop = 0
+}
+
 function fillSleeve(p: Project, cover: THREE.Texture) {
   const img = (cover.image as HTMLCanvasElement).toDataURL('image/jpeg', 0.88)
   ui.sleeveCover.src = img
@@ -694,8 +721,10 @@ function fillSleeve(p: Project, cover: THREE.Texture) {
   ui.sleeveYear.textContent = String(p.year)
   ui.sleeveTitle.innerHTML = p.title.replace(/(\S+)$/, '<em>$1</em>')
   ui.sleevePitch.textContent = p.pitch
-  ui.sleeveHighlights.innerHTML = p.highlights.map((h) => `<li>${h}</li>`).join('')
+  ui.sleeveHighlights.innerHTML = p.highlights.map((h) => `<li>${esc(h)}</li>`).join('')
   ui.sleeveStack.textContent = p.stack.join(' · ')
+  ui.sleeveSpecs.innerHTML = specsHtml(p)
+  showTab('notes')
   ui.sleeveCta.href = p.url
   ui.sleevePreview.href = p.url
   ui.sleeveUrl.textContent = new URL(p.url).host

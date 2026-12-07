@@ -15,6 +15,16 @@ test('un vinyle : la pochette se décroche du mur, le disque sort, elle s’ouvr
   await expect(page.locator('#sleeve-side')).toHaveText(p.side)
   await expect(page.locator('#sleeve-pitch')).toHaveText(p.pitch)
   await expect(page.locator('#sleeve-highlights li')).toHaveCount(p.highlights.length)
+  // la fiche technique : l'autre face des notes de pochette
+  await expect(page.locator('#sleeve-specs')).toBeHidden()
+  await page.locator('#tab-specs').click()
+  await expect(page.locator('#tab-specs')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('#sleeve-notes')).toBeHidden()
+  await expect(page.locator('#sleeve-specs .spec')).toHaveCount(5)
+  await expect(page.locator('#sleeve-specs')).toContainText(p.specs.tests[0])
+  await expect(page.locator('#sleeve-cta')).toBeInViewport()
+  await page.locator('#tab-notes').click()
+  await expect(page.locator('#sleeve-pitch')).toBeVisible()
   // le bouton de redirection, bien visible
   const cta = page.locator('#sleeve-cta')
   await expect(cta).toBeVisible()

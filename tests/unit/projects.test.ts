@@ -32,6 +32,21 @@ describe('les pistes', () => {
     expect(p.jingle.notes.length).toBeGreaterThan(0)
   })
 
+  it.each(PROJECTS.map((p) => [p.slug, p] as const))('%s a une fiche technique complète', (_, p) => {
+    const { stack, content, hosting, tests, choices } = p.specs
+    expect(stack.length).toBeGreaterThan(0)
+    for (const g of stack) {
+      expect(g.label.trim()).not.toBe('')
+      expect(g.items.length).toBeGreaterThan(0)
+    }
+    for (const part of [content, hosting, tests, choices]) {
+      expect(part.length).toBeGreaterThan(0)
+      for (const line of part) expect(line.trim().length).toBeGreaterThan(3)
+    }
+    // l'hébergement est nommé, et la ligne tests ne reste jamais vide de sens
+    expect(hosting.join(' ')).toMatch(/Vercel/)
+  })
+
   it('ont chacune une pochette dessinée', () => {
     for (const p of PROJECTS) expect(COVER_SLUGS).toContain(p.slug)
   })
