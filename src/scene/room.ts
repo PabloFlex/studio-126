@@ -470,7 +470,7 @@ export function buildRoom(): Room {
   // MUR S · le bureau dev (x local → −x monde)
   // =====================================================================
   const code = new T.Screen(512, 320)
-  const daw = new T.Screen(512, 320)
+  const daw = new T.Screen(768, 460) // l'écran de gauche : la photo
   const keyboardRgb: THREE.MeshStandardMaterial[] = []
   let screenLight!: THREE.RectAreaLight
   let codeScreen!: THREE.Mesh

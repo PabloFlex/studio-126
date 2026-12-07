@@ -1272,39 +1272,66 @@ export function drawCodeScreen(s: Screen, t: number) {
   s.commit()
 }
 
-export function drawDawScreen(s: Screen, t: number, playing: boolean, beat: number) {
+/**
+ * L'écran de gauche du PC gamer : sa photo en fond d'écran (floutée derrière, nette
+ * au centre), et en bas une barre de lecture qui bat encore au rythme de la boucle.
+ */
+export function drawPhotoScreen(s: Screen, photo: HTMLImageElement, t: number, playing: boolean, beat: number) {
   const g = s.g
   const { width: w, height: h } = s.canvas
-  g.fillStyle = '#1a1424'
-  g.fillRect(0, 0, w, h)
-  const tracks = [
-    ['DRUMS', '#ff4a2e'],
-    ['BASS', '#ffae42'],
-    ['PAD', '#7b3fbf'],
-    ['ARP', '#3ee6e0'],
-    ['GTR', '#e07a35'],
-  ]
-  const th = (h - 40) / tracks.length
-  g.font = '11px "IBM Plex Mono"'
-  tracks.forEach(([name, col], i) => {
-    const y = 30 + i * th
-    g.fillStyle = '#241a2e'
-    g.fillRect(0, y, 64, th - 4)
-    g.fillStyle = '#c9a3e6'
-    g.fillText(name, 8, y + th / 2 + 4)
-    for (let k = 0; k < 8; k++) {
-      if ((i * 3 + k) % 5 === 4) continue
-      g.fillStyle = col
-      g.globalAlpha = 0.75
-      g.fillRect(70 + k * 55, y + 4, 50, th - 12)
-      g.globalAlpha = 1
-    }
-  })
+  const bar = 44
+  const ready = photo.complete && photo.naturalWidth > 0
+  if (ready) {
+    // le fond : la même photo, en grand, floutée et assombrie
+    const k = Math.max(w / photo.naturalWidth, h / photo.naturalHeight)
+    g.filter = 'blur(18px) saturate(1.2) brightness(.55)'
+    g.drawImage(photo, (w - photo.naturalWidth * k) / 2, (h - photo.naturalHeight * k) / 2, photo.naturalWidth * k, photo.naturalHeight * k)
+    g.filter = 'none'
+    // la photo, nette, dans un cadre aux coins arrondis
+    const ph = h - bar - 34
+    const pw = ph * 0.75
+    const px = (w - pw) / 2
+    const py = 16
+    const sk = Math.max(pw / photo.naturalWidth, ph / photo.naturalHeight)
+    const sw = pw / sk
+    const sh = ph / sk
+    g.save()
+    g.shadowColor = 'rgba(0,0,0,.55)'
+    g.shadowBlur = 24
+    g.beginPath()
+    g.roundRect(px, py, pw, ph, 12)
+    g.fillStyle = '#000'
+    g.fill()
+    g.shadowBlur = 0
+    g.clip()
+    // cadrage : centré, un peu haut pour garder le visage
+    g.drawImage(photo, (photo.naturalWidth - sw) / 2, (photo.naturalHeight - sh) * 0.32, sw, sh, px, py, pw, ph)
+    g.restore()
+  } else {
+    const grd = g.createLinearGradient(0, 0, w, h)
+    grd.addColorStop(0, '#2a1840')
+    grd.addColorStop(1, '#120c1a')
+    g.fillStyle = grd
+    g.fillRect(0, 0, w, h)
+  }
+  // la barre de lecture
+  g.fillStyle = 'rgba(18,12,26,.82)'
+  g.fillRect(0, h - bar, w, bar)
+  g.fillStyle = '#ff4a2e'
+  g.font = '700 15px Montserrat'
+  g.fillText(playing ? '▶' : '❚❚', 18, h - bar / 2 + 5)
+  g.fillStyle = '#f1e6fb'
+  g.fillText('Studio 126', 46, h - bar / 2 + 5)
   g.fillStyle = '#c9a3e6'
-  g.fillText(playing ? `▶ 90 BPM · mesure ${Math.floor(beat / 4) + 1}` : '■ 90 BPM · en pause', 8, 18)
-  const px = 70 + (((playing ? beat / 4 : t * 0.08) % 8) / 8) * (w - 74)
-  g.fillStyle = '#ffffff'
-  g.fillRect(px, 24, 2, h - 28)
+  g.font = '12px "IBM Plex Mono"'
+  g.fillText(playing ? `90 BPM · mesure ${Math.floor(beat / 4) + 1}` : '90 BPM · en pause', 150, h - bar / 2 + 4)
+  // petits vumètres
+  for (let i = 0; i < 10; i++) {
+    const lvl = playing ? 0.25 + 0.75 * Math.abs(Math.sin(beat * Math.PI * 0.5 + i * 1.7)) * (1 - (beat % 1) * 0.6) : 0.12 + 0.05 * Math.sin(t + i)
+    const bh = Math.max(3, lvl * (bar - 16))
+    g.fillStyle = i < 7 ? '#3ee6e0' : i < 9 ? '#ffae42' : '#ff4a2e'
+    g.fillRect(w - 18 - (10 - i) * 9, h - 8 - bh, 6, bh)
+  }
   s.commit()
 }
 

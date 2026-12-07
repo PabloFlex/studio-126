@@ -5,7 +5,7 @@ import { esc, specsHtml } from './data/tracklist'
 import { Audio, type DrumHit } from './audio'
 import { buildRoom, S, type Room, type DrumId } from './scene/room'
 import { Stage, type Hit } from './scene/stage'
-import { drawCodeScreen, drawDawScreen, drawProjectScreen } from './scene/textures'
+import { drawCodeScreen, drawPhotoScreen, drawProjectScreen } from './scene/textures'
 import { ease, lerp, tween, wait } from './scene/helpers'
 import { AMBIANCES, createStudioStore, slugFromPath, type Panel } from './state'
 
@@ -301,6 +301,10 @@ let catBlink = 3
 let catEar = 5
 // inclinaison de tête au clic : un ressort autour de la position de repos (jamais de dérive)
 const catTilt = { a: 0, v: 0 }
+// la photo affichée sur l'écran de gauche du PC gamer
+const photo = new Image()
+photo.decoding = 'async'
+photo.src = `${import.meta.env.BASE_URL}photos/ecran.jpg`
 let catFocus: { target: THREE.Vector3; az: number; el: number; zoom: number } | null = null
 
 function labelFor(h: Hit): string {
@@ -509,7 +513,7 @@ function wire(s: Stage, room: Room) {
       screenT = 0
       if (playing === null) drawCodeScreen(room.screens.code, t)
       else drawProjectScreen(room.screens.code, room.vinyls[playing].project!, room.vinyls[playing].cover, t)
-      drawDawScreen(room.screens.daw, t, audio.playing, audio.beat())
+      drawPhotoScreen(room.screens.daw, photo, t, audio.playing, audio.beat())
     }
 
     // disque qui tourne
