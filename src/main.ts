@@ -151,7 +151,7 @@ async function boot() {
   // les textures de la pièce sont peintes avec les polices du site
   await Promise.race([
     Promise.all(
-      ['24px "Instrument Serif"', 'italic 24px "Instrument Serif"', '24px "IBM Plex Mono"', '24px Caveat', '24px Shrikhand', '800 24px Montserrat'].map((f) =>
+      ['24px "Instrument Serif"', 'italic 24px "Instrument Serif"', '24px "IBM Plex Mono"', '24px Caveat', '24px Shrikhand', '400 24px Montserrat', '900 24px Montserrat', 'italic 800 24px Montserrat'].map((f) =>
         document.fonts.load(f),
       ),
     ),

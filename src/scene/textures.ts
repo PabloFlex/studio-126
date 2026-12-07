@@ -308,7 +308,7 @@ export function posterUfo() {
     g.textAlign = 'center'
     g.font = 'bold 64px Shrikhand'
     g.fillText('OVNI', w / 2, 104)
-    g.font = '13px "IBM Plex Mono"'
+    g.font = '700 13px Montserrat'
     g.fillText('SPACE · TRAVEL', w / 2, 132)
     // soucoupe + faisceau
     g.fillStyle = 'rgba(232,220,192,.25)'
@@ -403,9 +403,9 @@ export function posterDrums() {
     g.fillRect(0, 0, w, h)
     g.fillStyle = '#ffffff'
     g.textAlign = 'center'
-    g.font = 'bold 40px "IBM Plex Mono"'
+    g.font = '900 44px Montserrat'
     g.fillText('FILL', w / 2, 70)
-    g.font = '15px "IBM Plex Mono"'
+    g.font = '700 14px Montserrat'
     g.fillText('LIVE · 2 BATTEURS · 0 PARTITION', w / 2, 98)
     for (const [x, y, r] of [
       [110, 260, 60],
@@ -421,7 +421,7 @@ export function posterDrums() {
       g.stroke()
     }
     g.fillStyle = '#e2763a'
-    g.font = 'italic 34px "Instrument Serif"'
+    g.font = 'italic 800 30px Montserrat'
     g.fillText('un bijou de rythme', w / 2, h - 30)
   })
 }
@@ -464,11 +464,11 @@ export function posterConcert() {
     g.fillRect(0, 0, w, h)
     g.fillStyle = '#fff'
     g.textAlign = 'center'
-    g.font = 'bold 60px "IBM Plex Mono"'
+    g.font = '900 64px Montserrat'
     g.fillText('LIVE', w / 2, 90)
-    g.font = 'italic 30px "Instrument Serif"'
+    g.font = 'italic 800 28px Montserrat'
     g.fillText('ce soir, toute la ville', w / 2, 400)
-    g.font = '14px "IBM Plex Mono"'
+    g.font = '700 14px Montserrat'
     g.fillText('OLYMPIA · 21H', w / 2, 430)
   })
 }
@@ -736,9 +736,9 @@ export function phoneScreenTexture(hue: number, i: number) {
     g.fillRect(0, 0, w, h)
     g.fillStyle = '#fff'
     g.textAlign = 'center'
-    g.font = '600 26px "IBM Plex Mono"'
+    g.font = '700 28px Montserrat'
     g.fillText(['01:26', '02:47', '01:26'][i], w / 2, 56)
-    g.font = '9px "IBM Plex Mono"'
+    g.font = '600 9px Montserrat'
     g.fillText(['mardi', 'build ✓', 'mercredi'][i], w / 2, 72)
     // la pochette d'un projet en test
     g.fillStyle = 'rgba(255,255,255,.85)'
@@ -878,7 +878,7 @@ export function simulatorTexture() {
       g.fillStyle = '#17111f'
       g.fillRect(sx, sy, sw, sh)
       g.fillStyle = '#f1e8f7'
-      g.font = 'italic 20px "Instrument Serif"'
+      g.font = 'italic 800 19px Montserrat'
       g.fillText('Studio 126', sx + 12, sy + 52)
       const cols = ['#8a1c22', '#e07a35', '#e9b949', '#111770', '#c28de2']
       cols.forEach((c, i) => {
@@ -904,7 +904,7 @@ export function simulatorTexture() {
       g.arc(sx + sw / 2, sy + 110, 16, 0, Math.PI * 2)
       g.fill()
       g.fillStyle = '#2b211a'
-      g.font = '18px "Instrument Serif"'
+      g.font = '800 14px Montserrat'
       g.fillText('Olivier Ometz', sx + 18, sy + 196)
       g.fillStyle = '#74604f'
       g.fillRect(sx + 18, sy + 208, 90, 4)
@@ -1051,10 +1051,10 @@ export function bmthTexture(variant: number) {
       if (rand() < 0.35) g.fillRect(x - 2, y - 40 - rand() * 20, 5, 40)
     }
     g.fillStyle = 'rgba(255,255,255,.85)'
-    g.font = '600 15px "IBM Plex Mono"'
+    g.font = '800 15px Montserrat'
     g.textAlign = 'center'
     g.fillText('BRING ME THE HORIZON', w / 2, 34)
-    g.font = '11px "IBM Plex Mono"'
+    g.font = '600 11px Montserrat'
     g.fillStyle = 'rgba(255,255,255,.55)'
     g.fillText(['ACCOR ARENA · PARIS', 'POST HUMAN TOUR', 'LIVE · FOSSE'][variant % 3], w / 2, 52)
   })
@@ -1075,15 +1075,15 @@ export function taxiPlateTexture() {
     g.stroke()
     g.fillStyle = '#1d3c8f'
     g.textAlign = 'center'
-    g.font = 'bold 26px "IBM Plex Mono"'
+    g.font = '800 26px Montserrat'
     g.fillText('NEW YORK', w / 2, 44)
     g.fillStyle = '#16131a'
-    g.font = 'bold 74px "IBM Plex Mono"'
+    g.font = '900 72px Montserrat'
     g.fillText('T126 9C', w / 2, 128)
     g.fillStyle = '#c9a114'
     g.fillRect(40, 148, w - 80, 30)
     g.fillStyle = '#16131a'
-    g.font = 'bold 20px "IBM Plex Mono"'
+    g.font = '800 20px Montserrat'
     g.fillText('T A X I', w / 2, 170)
     for (const x of [26, w - 26]) {
       g.fillStyle = '#9d9aa3'
@@ -1125,19 +1125,19 @@ export function galliaTexture() {
     g.fillStyle = '#f2e6cf'
     g.fillRect(w / 2 - 30, h * 0.5, 60, 46)
     g.fillStyle = '#1f3a5f'
-    g.font = 'bold 13px "IBM Plex Mono"'
+    g.font = '800 13px Montserrat'
     g.textAlign = 'center'
     g.fillText('IPA', w / 2, h * 0.5 + 28)
     // titre
     g.fillStyle = '#f2e6cf'
     g.font = 'bold 50px Shrikhand'
     g.fillText('Gallia', w / 2, 76)
-    g.font = '13px "IBM Plex Mono"'
+    g.font = '700 13px Montserrat'
     g.fillText('BIÈRE DE PARIS', w / 2, 100)
     g.fillStyle = '#c0392b'
     g.fillRect(14, h - 70, w - 28, 34)
     g.fillStyle = '#f2e6cf'
-    g.font = 'italic 22px "Instrument Serif"'
+    g.font = 'italic 700 21px Montserrat'
     g.fillText('brassée à Paris', w / 2, h - 46)
   })
 }
@@ -1165,18 +1165,18 @@ export function ticketTexture(i: number) {
     g.translate(42, h / 2)
     g.rotate(-Math.PI / 2)
     g.fillStyle = '#fff'
-    g.font = 'bold 16px "IBM Plex Mono"'
+    g.font = '800 16px Montserrat'
     g.textAlign = 'center'
     g.fillText('ADMIT ONE', 0, 0)
     g.restore()
     g.fillStyle = '#16131a'
-    g.font = 'bold 18px "IBM Plex Mono"'
+    g.font = '800 18px Montserrat'
     g.fillText(t.band.length > 14 ? 'BMTH' : t.band, 84, 46)
-    g.font = '13px "IBM Plex Mono"'
+    g.font = '600 13px Montserrat'
     g.fillText(t.venue, 84, 72)
     g.fillText(t.date + ' · FOSSE', 84, 94)
-    g.font = 'bold 20px "IBM Plex Mono"'
-    g.fillText('№', w - 52, 60)
+    g.font = '800 20px Montserrat'
+    g.fillText('N°', w - 52, 60)
     g.fillText(String(126 + i), w - 56, 90)
   })
 }
@@ -1316,7 +1316,7 @@ export function drawProjectScreen(s: Screen, p: Project, cover: THREE.Texture, t
   const img = cover.image as HTMLCanvasElement
   g.drawImage(img, 20, 20, h - 40, h - 40)
   g.fillStyle = p.colors.ink
-  g.font = 'italic 30px "Instrument Serif"'
+  g.font = 'italic 800 28px Montserrat'
   wrap(g, p.title, h, 70, w - h - 16, 32)
   g.font = '12px "IBM Plex Mono"'
   g.fillStyle = p.colors.accent
