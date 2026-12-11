@@ -10,6 +10,9 @@ export const WALL_OUTWARD = {
 
 export type WallSide = keyof typeof WALL_OUTWARD
 
+/** Les premiers enfants de chaque mur restent quand il se baisse (en muret) : les pans + la plinthe. Le mur N a 4 pans autour de la fenêtre. */
+export const WALL_BASE_PARTS: Record<WallSide, number> = { N: 5, E: 2, S: 2, W: 2 }
+
 /** Seuil : en dessous, un mur vu presque de profil reste debout. */
 export const FACING_THRESHOLD = 0.18
 

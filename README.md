@@ -29,7 +29,8 @@ La CI GitHub Actions (`.github/workflows/ci.yml`) lance `check` à chaque push e
 
 ## Tests
 
-- **Unitaires** (`tests/unit`) : les transitions du store (jouer, changer, ranger un vinyle, contact, lumière, son, ambiances, Moustache), la validité des projets (slugs, liens, couleurs, pochettes), la tracklist générée (ordre, liens, échappement HTML), les murs qui se baissent selon l'angle.
+- **Unitaires** (`tests/unit`) : la fusion du décor (rien de vivant n'est touché, rien ne bouge), les transitions du store (jouer, changer, ranger un vinyle, contact, lumière, son, ambiances, Moustache), la validité des projets (slugs, liens, couleurs, pochettes), la tracklist générée (ordre, liens, échappement HTML), les murs qui se baissent selon l'angle.
+- **Budget de rendu** (`tests/e2e/perf.spec.ts`) : la pièce reste sous 280 appels de dessin (488 avant la fusion du décor). Si un ajout le fait casser, partager son matériau via `mat()`.
 - **Smoke** (`tests/e2e/smoke.spec.ts`) : la page charge sans erreur, la tracklist est dans le HTML, marche sans JavaScript et s'affiche d'office en animations réduites.
 - **End to end** (`tests/e2e/parcours.spec.ts`) : vinyle → platine → la pochette s'ouvre (aperçu chargé, description, bouton) → retour, lien direct, bouton retour du navigateur, pochette vide → contact, lumière, Moustache, Échap, batterie au clavier, pochette ouverte de haut en bas sur mobile, cordes qui ne saturent pas, et aucune pochette cachée depuis la vue d'accueil.
 
@@ -54,6 +55,7 @@ Le mur a 6 emplacements (2 rangées de 3). La tracklist (`Allumer la lumière`) 
 | `src/state.ts` | L'état du site (store `zustand/vanilla`) : disque en cours, fiche, son, lumière, ambiance |
 | `src/data/tracklist.ts` | La tracklist HTML générée au build |
 | `src/scene/walls.ts` | Quels murs se baissent selon l'angle de la caméra |
+| `src/scene/merge.ts` | Fusion du décor inerte au chargement (moins d'appels de dessin) ; ce qui bouge ou se clique n'est jamais fusionné |
 | `src/main.ts` | Intro, interactions, fiche projet, contact, mobile ; l'interface suit le store |
 
 ## Raccourcis

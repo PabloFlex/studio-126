@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { updateTweens } from './helpers'
 import type { Room } from './room'
-import { WALL_OUTWARD, wallFacesCamera } from './walls'
+import { WALL_BASE_PARTS, WALL_OUTWARD, wallFacesCamera } from './walls'
 
 // Le plateau : rendu, caméra orthographique isométrique, rotation à la main,
 // murs qui se baissent côté caméra, sélection à la souris.
@@ -235,7 +235,7 @@ export class Stage {
       for (let i = 0; i < w.group.children.length; i++) {
         const ch = w.group.children[i]
         // le mur lui-même et la plinthe restent (en muret), le reste disparaît
-        if (i < (w.id === 'N' ? 5 : 2)) continue // le mur à fenêtre a 4 pans + la plinthe
+        if (i < WALL_BASE_PARTS[w.id]) continue
         ch.visible = showDetails
       }
     }
