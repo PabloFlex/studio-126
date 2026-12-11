@@ -5,6 +5,8 @@ import { PROJECTS, type Project } from '../data/projects'
 import { at, blob, box, cyl, mat, ownMat, plane } from './helpers'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import * as T from './textures'
+import { collectObjects, mergeStatic } from './merge'
+import { WALL_BASE_PARTS } from './walls'
 
 // La pièce du Studio 126, mur par mur (voir le skill directeur-artistique, la-piece.md).
 // Repère : sol en y = 0, pièce de 10 × 10, murs N (z−), S (z+), E (x+), W (x−).
@@ -867,7 +869,7 @@ export function buildRoom(): Room {
     N.add(fairy)
   }
 
-  return {
+  const room: Room = {
     root,
     walls,
     vinyls,
@@ -888,6 +890,16 @@ export function buildRoom(): Room {
     lights: { violet, violetPoints, amber, amberGlow, screen: screenLight, hemi, fairyGlow },
     keyboardRgb,
   }
+
+  // ---------- Fusion du décor inerte (voir merge.ts) ----------
+  // Épinglé (jamais fusionné) : tout ce que l'interface référence (ce qui s'anime), le muret de chaque mur
+  // (stage.ts compte ses enfants) et les touches du clavier MIDI (main.ts les retrouve par leur rang).
+  const { root: _root, walls: _walls, ...animated } = room
+  const pinned = collectObjects(animated)
+  for (const w of walls) w.group.children.slice(0, WALL_BASE_PARTS[w.id]).forEach((c) => pinned.add(c))
+  midi.children.forEach((c) => pinned.add(c))
+  mergeStatic([root, ...walls.map((w) => w.group)], pinned)
+  return room
 }
 
 // ---------- Objets réutilisables ----------
