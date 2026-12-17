@@ -60,3 +60,9 @@ Le mur a 6 emplacements (2 rangées de 3). La tracklist (`Allumer la lumière`) 
 
 Batterie : `Espace` grosse caisse · `F` caisse claire · `J` charleston · `D` `K` toms · `S` tom basse · `L` crash · `G` ride.
 `Échap` remet le disque dans sa pochette. `?debug` dans l'URL expose la scène pour les tests.
+
+## Statistiques
+
+Vercel Web Analytics (onglet **Analytics** du projet sur vercel.com) : visiteurs, pages vues (chaque `/piste/<projet>` compte), pays, appareils, navigateurs et sites d'origine. Sans cookie ni donnée personnelle, donc pas de bandeau de consentement. Le script ne se charge que sur le site en ligne (`src/analytics.ts`).
+
+Événements suivis : `Pochette ouverte`, `Visite d’un site` (depuis le bouton, l'aperçu ou la tracklist), `Contact`, `Son`, `Lumière`, `Moustache caressé`. Les événements personnalisés ne s'affichent que sur un plan Vercel Pro.

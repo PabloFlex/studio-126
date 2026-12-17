@@ -1,4 +1,5 @@
 import './style.css'
+import { track } from './analytics'
 import * as THREE from 'three'
 import { CONTACT, type Project } from './data/projects'
 import { esc, specsHtml } from './data/tracklist'
@@ -54,6 +55,15 @@ const ui = {
   contactGh: $<HTMLAnchorElement>('contact-gh'),
 }
 ui.contactMail.href = `mailto:${CONTACT.email}`
+ui.contactMail.addEventListener('click', () => track('Contact', { via: 'tableau blanc' }))
+// les clics vers les sites des projets : depuis la pochette, l'aperçu ou la tracklist
+addEventListener('click', (e) => {
+  const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('#sleeve-cta, #sleeve-preview, .track-link, .tracklist-contact a')
+  if (!a) return
+  if (a.classList.contains('track-link')) return track('Visite d’un site', { projet: a.closest('.track')!.id.replace('piste-', ''), depuis: 'tracklist' })
+  if (a.href.startsWith('mailto:')) return track('Contact', { via: 'tracklist' })
+  track('Visite d’un site', { projet: slugFromPath(location.pathname) ?? '?', depuis: a.id === 'sleeve-cta' ? 'bouton' : 'aperçu' })
+})
 ui.contactGh.href = CONTACT.github
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -84,6 +94,7 @@ function setLight(on: boolean) {
 ui.light.addEventListener('click', (e) => {
   if (!stage) return toast('Ta machine n’aime pas la 3D ce soir. Voilà la tracklist, c’est la même musique.')
   setLight(!st().light)
+  track('Lumière', { allumée: st().light })
   if ((e as MouseEvent).detail > 0) ui.light.blur()
 })
 
@@ -111,6 +122,7 @@ function renderSound(on: boolean) {
 }
 ui.sound.addEventListener('click', (e) => {
   st().setSound(!st().sound)
+  track('Son', { activé: st().sound })
   // après un clic souris, on rend le focus à la pièce : Espace doit rester la grosse caisse
   if (e.detail > 0) ui.sound.blur()
 })
@@ -430,6 +442,7 @@ function wire(s: Stage, room: Room) {
         catBlink = 0.11 // un clignement tout doux, signe de confiance
         focusCat(s)
         toast(st().petCat(), 2600)
+        track('Moustache caressé')
         break
       }
     }
@@ -651,6 +664,7 @@ async function playVinyl(i: number, push = true) {
   if (began.previous !== null) await closeSleeve(roomRef.vinyls[began.previous])
   if (push) history.pushState({}, '', `/piste/${p.slug}`)
   document.title = `${p.title} · Studio 126`
+  track('Pochette ouverte', { projet: p.slug })
   // la pochette se décroche du mur, vient au centre, le disque sort, elle s'ouvre
   await openSleeve(p, v)
   st().landed()
