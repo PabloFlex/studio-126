@@ -36,13 +36,13 @@ export const settled = (page: Page) =>
     return Math.abs(s.azTarget - s.azimuth) < 0.002 && Math.abs(s.zoomTarget - s.zoom) < 0.002 && Math.abs(s.velocity) < 0.0005
   })
 
-export type Target = `vinyl:${number}` | 'cat'
+export type Target = `vinyl:${number}` | 'cat' | 'gameboy'
 
 /** Position à l'écran d'un objet de la pièce. */
 export async function screenPoint(page: Page, target: Target) {
   return page.evaluate((t) => {
     const { stage, room, THREE } = window.__126
-    const obj = t.startsWith('vinyl:') ? room.vinyls[Number(t.split(':')[1])].sleeve : room.cat.head
+    const obj = t.startsWith('vinyl:') ? room.vinyls[Number(t.split(':')[1])].sleeve : t === 'gameboy' ? room.gameboy.children[2] : room.cat.head
     const v = new THREE.Vector3()
     obj.getWorldPosition(v)
     v.project(stage.camera)
@@ -63,7 +63,7 @@ export const state = (page: Page) => page.evaluate(() => {
   return { playing, busy, panel, sound, light, catClicks }
 })
 
-export const waitForPanel = (page: Page, panel: 'none' | 'project' | 'contact') =>
+export const waitForPanel = (page: Page, panel: 'none' | 'project' | 'contact' | 'game') =>
   page.waitForFunction((p) => window.__126.store.getState().panel === p && !window.__126.store.getState().busy, panel)
 
 /** Les vraies erreurs (on ignore les avertissements de performance du WebGL logiciel). */

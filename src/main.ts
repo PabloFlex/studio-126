@@ -1,5 +1,6 @@
 import './style.css'
 import { track } from './analytics'
+import { Pocket } from './game/pocket'
 import * as THREE from 'three'
 import { CONTACT, type Project } from './data/projects'
 import { esc, specsHtml } from './data/tracklist'
@@ -163,7 +164,7 @@ async function boot() {
   // les textures de la pièce sont peintes avec les polices du site
   await Promise.race([
     Promise.all(
-      ['24px "Instrument Serif"', 'italic 24px "Instrument Serif"', '24px "IBM Plex Mono"', '24px Caveat', '24px Shrikhand', '400 24px Montserrat', '900 24px Montserrat', 'italic 800 24px Montserrat'].map((f) =>
+      ['24px "Instrument Serif"', 'italic 24px "Instrument Serif"', '24px "IBM Plex Mono"', '24px Caveat', '24px Shrikhand', '400 24px Montserrat', '900 24px Montserrat', 'italic 800 24px Montserrat', '24px Monoton', '800 24px Unbounded', '8px "Press Start 2P"'].map((f) =>
         document.fonts.load(f),
       ),
     ),
@@ -176,7 +177,7 @@ async function boot() {
   wire(s, room)
   s.start()
   // accès de debug pour les tests navigateur (?debug)
-  if (location.search.includes('debug')) Object.assign(window, { __126: { store, stage: s, room, THREE, Audio } })
+  if (location.search.includes('debug')) Object.assign(window, { __126: { store, stage: s, room, THREE, Audio, pocket } })
 
   if (reducedMotion) {
     body.classList.remove('intro')
@@ -421,8 +422,7 @@ function wire(s: Stage, room: Room) {
         st().openContact()
         break
       case 'gameboy':
-        audio.jingle('square', [0, 7, 12, 16, 19, 24])
-        toast('La cartouche est encore en cours de dev. Le high score t’attend bientôt.', 3200)
+        openPocket(s)
         break
       case 'ufo':
         if (ufoState === 'flying') {
@@ -449,7 +449,7 @@ function wire(s: Stage, room: Room) {
   }
 
   addEventListener('keydown', (e) => {
-    if (body.classList.contains('intro') || st().light) return
+    if (body.classList.contains('intro') || st().light || st().panel === 'game') return
     if ((e.target as HTMLElement).closest('a,button,input,textarea')) return
     if (e.code === 'Escape') {
       if (catFocus && stage) unfocusCat(stage)
@@ -835,8 +835,65 @@ function unfocusCat(s: Stage) {
   tween(0.9, (k) => s.target.lerpVectors(t0, back.target, k), ease.inOut)
 }
 
+// ---------------------------------------------------------------------------
+// La Game Boy : la caméra s'approche de l'étagère, la console sort, on joue à Bug Hunt
+// ---------------------------------------------------------------------------
+const pocketEl = $('pocket')
+const pocket = new Pocket(pocketEl, {
+  onEvent(e, game) {
+    audio.chip(e)
+    if (e === 'over') track('Partie de Bug Hunt', { score: game.score, record: game.newHi })
+    if ((e === 'hurt' || e === 'over') && 'vibrate' in navigator && touch) navigator.vibrate(e === 'hurt' ? 30 : [20, 40, 60])
+  },
+  onClose: () => closePocket(),
+})
+$('pocket-close').addEventListener('click', () => closePocket())
+pocketEl.querySelector('.pocket-backdrop')!.addEventListener('click', () => closePocket())
+let pocketView: { target: THREE.Vector3; az: number; el: number; zoom: number } | null = null
+
+async function openPocket(s: Stage) {
+  if (!st().openGame()) return
+  if (catFocus) unfocusCat(s)
+  // la caméra s'approche de l'étagère aux Game Boy
+  pocketView = { target: s.target.clone(), az: s.azTarget, el: s.elTarget, zoom: s.zoomTarget }
+  const at = new THREE.Vector3()
+  roomRef.gameboy.getWorldPosition(at)
+  at.y = 1.75
+  const t0 = s.target.clone()
+  s.setView(-Math.PI / 2 + 0.35, 0.2, touch ? 3.2 : 3.8)
+  tween(0.8, (k) => s.target.lerpVectors(t0, at, k), ease.inOut)
+  audio.chip('start')
+  body.classList.add('pocket-open')
+  await wait(reducedMotion ? 0.05 : 0.55)
+  if (st().panel !== 'game') return
+  pocket.open()
+  pocketEl.classList.add('on')
+  pocketEl.setAttribute('aria-hidden', 'false')
+  await wait(0.7)
+  if (st().panel === 'game') s.pause(true) // la pièce se repose pendant la partie
+}
+
+function closePocket() {
+  if (st().panel !== 'game') return
+  pocket.close()
+  pocketEl.classList.remove('on')
+  pocketEl.setAttribute('aria-hidden', 'true')
+  body.classList.remove('pocket-open')
+  st().closeGame()
+  if (!stage) return
+  stage.pause(false)
+  if (pocketView) {
+    const back = pocketView
+    pocketView = null
+    const t0 = stage.target.clone()
+    stage.setView(back.az, back.el, back.zoom)
+    tween(0.9, (k) => stage!.target.lerpVectors(t0, back.target, k), ease.inOut)
+  }
+}
+
 /** Échap, « remettre le disque », retour arrière… `all` ferme aussi le disque sous le contact. */
 async function closePanels(push = true, all = false) {
+  if (st().panel === 'game') return closePocket()
   if (st().panel === 'contact') {
     st().closeContact()
     if (!all && st().panel === 'project') return

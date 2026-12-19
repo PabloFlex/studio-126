@@ -379,6 +379,38 @@ export class Audio {
     lfo.stop(t + 2.7)
   }
 
+  /** Les bruitages 8 bits de la Game Boy : des carrés courts, comme une vraie console. */
+  chip(kind: 'start' | 'catch' | 'combo' | 'coffee' | 'hurt' | 'miss' | 'over' | 'hi' | 'move') {
+    const ctx = this.ensure()
+    const t = ctx.currentTime + 0.01
+    const seq: Record<typeof kind, [number, number][]> = {
+      start: [[523, 0.07], [659, 0.07], [784, 0.07], [1047, 0.14]],
+      catch: [[988, 0.04], [1319, 0.06]],
+      combo: [[784, 0.05], [988, 0.05], [1175, 0.05], [1568, 0.1]],
+      coffee: [[660, 0.06], [880, 0.06], [660, 0.06], [880, 0.1]],
+      hurt: [[220, 0.08], [165, 0.14]],
+      miss: [[330, 0.05]],
+      over: [[523, 0.12], [392, 0.12], [330, 0.12], [262, 0.3]],
+      hi: [[784, 0.08], [988, 0.08], [1175, 0.08], [1568, 0.08], [1319, 0.08], [1568, 0.25]],
+      move: [[1400, 0.02]],
+    }
+    let at = t
+    for (const [f, d] of seq[kind]) {
+      const o = ctx.createOscillator()
+      o.type = 'square'
+      o.frequency.setValueAtTime(f, at)
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0.045, at)
+      g.gain.setValueAtTime(0.045, at + d * 0.8)
+      g.gain.linearRampToValueAtTime(0, at + d)
+      o.connect(g).connect(this.fx)
+      o.start(at)
+      o.stop(at + d + 0.01)
+      o.onended = () => g.disconnect()
+      at += d
+    }
+  }
+
   click() {
     const ctx = this.ensure()
     this.synth(1800, ctx.currentTime, 0.03, 'square', 0.05, 4000, this.fx)

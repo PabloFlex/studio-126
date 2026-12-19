@@ -66,3 +66,15 @@ Batterie : `Espace` grosse caisse · `F` caisse claire · `J` charleston · `D` 
 Vercel Web Analytics (onglet **Analytics** du projet sur vercel.com) : visiteurs, pages vues (chaque `/piste/<projet>` compte), pays, appareils, navigateurs et sites d'origine. Sans cookie ni donnée personnelle, donc pas de bandeau de consentement. Le script ne se charge que sur le site en ligne (`src/analytics.ts`).
 
 Événements suivis : `Pochette ouverte`, `Visite d’un site` (depuis le bouton, l'aperçu ou la tracklist), `Contact`, `Son`, `Lumière`, `Moustache caressé`. Les événements personnalisés ne s'affichent que sur un plan Vercel Pro.
+
+## La Game Boy : Bug Hunt
+
+Un clic sur l'étagère aux Game Boy ouvre la console. Moustache attrape les bugs qui tombent du code : café = +5 s, ERR = un cœur en moins, 45 s par partie, record gardé dans le navigateur.
+
+| Fichier | Rôle |
+| --- | --- |
+| `src/game/bughunt.ts` | La logique du jeu, sans DOM (testée dans `tests/unit/bughunt.test.ts`) |
+| `src/game/render.ts` | L'écran 160 × 144 en quatre verts, les sprites |
+| `src/game/pocket.ts` | La console : boucle, boutons (clavier et tactile), record |
+
+Clavier : ← → (ou Q/A et D) pour bouger, Espace ou Entrée pour A, Z pour B (pause), Échap pour reposer la console.

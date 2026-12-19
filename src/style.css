@@ -14,7 +14,10 @@
   --serif: 'Instrument Serif', Georgia, serif;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;
   --hand: 'Caveat', 'Comic Sans MS', cursive;
-  --sans: 'Montserrat', system-ui, sans-serif; /* la typo du studio */
+  --sans: 'Montserrat', system-ui, sans-serif; /* le texte du studio */
+  --titre: 'Unbounded', var(--sans); /* les titres : large et ronde, comme une pochette */
+  --neon: 'Monoton', var(--sans); /* le « 126 » : des lettres en tubes, le néon de la pièce */
+  --pixel: 'Press Start 2P', ui-monospace, monospace; /* la Game Boy, nulle part ailleurs */
 
   --ease: cubic-bezier(.2, .8, .2, 1);
   color-scheme: dark;
@@ -68,7 +71,7 @@ body:not(.intro) #intro { opacity: 0; pointer-events: none; }
 }
 #hud > * { pointer-events: auto; }
 .logo {
-  font-family: var(--sans); font-weight: 900; font-size: 34px; letter-spacing: -.04em; line-height: 1; text-decoration: none;
+  font-family: var(--neon); font-weight: 400; font-size: 36px; letter-spacing: .02em; line-height: 1; text-decoration: none;
   color: #ffd2c4;
   text-shadow: 0 0 6px var(--neon-rouge), 0 0 18px var(--neon-rouge), 0 0 38px rgba(255, 74, 46, .6);
 }
@@ -234,8 +237,8 @@ body.intro #hint, body.light-on #hint, body.panel-open #hint { opacity: 0; }
 }
 .liner-kicker { display: flex; gap: 10px; margin: 0 0 14px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; color: #6b5a78; }
 #sleeve-side { font-weight: 600; color: var(--accent, #e07a35); }
-#sleeve-title { margin: 0 0 12px; font-weight: 800; font-size: clamp(26px, 3vw, 40px); letter-spacing: -.035em; line-height: 1; }
-#sleeve-title em, #tracklist h1 em, .track-title em { font-style: italic; font-weight: 800; }
+#sleeve-title { margin: 0 0 12px; font-family: var(--titre); font-weight: 800; font-size: clamp(24px, 2.6vw, 36px); letter-spacing: -.02em; line-height: 1.05; }
+#sleeve-title em, #tracklist h1 em, .track-title em { font-style: normal; }
 #sleeve-title em { color: var(--accent, #e07a35); }
 #sleeve-pitch { margin: 0 0 14px; font-weight: 500; font-size: clamp(15px, 1.4vw, 18px); letter-spacing: -.01em; line-height: 1.4; }
 #sleeve-highlights { list-style: none; margin: 0 0 14px; padding: 0; font-size: 12.5px; line-height: 1.55; color: #4b3d58; }
@@ -287,6 +290,57 @@ body.sleeve-open #hint { opacity: 0; }
 #contact p { line-height: 1.6; }
 .ghost-link { display: inline-block; margin-left: 16px; color: var(--lilas); font-size: 13px; }
 
+/* ---------- La Game Boy : Bug Hunt ---------- */
+#pocket { position: fixed; inset: 0; z-index: 38; display: grid; place-items: center; align-content: center; gap: 14px; pointer-events: none; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
+#pocket.on { pointer-events: auto; }
+.pocket-backdrop { position: absolute; inset: 0; background: rgba(12, 8, 18, .55); backdrop-filter: blur(0); opacity: 0; transition: opacity .5s var(--ease), backdrop-filter .5s var(--ease); }
+#pocket.on .pocket-backdrop { opacity: 1; backdrop-filter: blur(5px); }
+.pocket {
+  --u: min(1.3px, calc((100svh - 150px) / 580), calc((100vw - 32px) / 340));
+  position: relative; width: calc(340 * var(--u)); height: calc(560 * var(--u));
+  padding: calc(22 * var(--u)) calc(22 * var(--u)) 0; border-radius: calc(16 * var(--u)) calc(16 * var(--u)) calc(70 * var(--u)) calc(16 * var(--u));
+  background: linear-gradient(160deg, #8e78d8 0%, #6c4fbf 55%, #563aa6 100%);
+  box-shadow: inset 0 calc(3 * var(--u)) 0 rgba(255, 255, 255, .25), inset 0 calc(-6 * var(--u)) 0 rgba(0, 0, 0, .25), 0 30px 80px rgba(0, 0, 0, .55);
+  opacity: 0; transform: translateY(40px) scale(.86) rotate(-4deg);
+  transition: opacity .45s var(--ease), transform .6s cubic-bezier(.2, 1.3, .4, 1);
+}
+#pocket.on .pocket { opacity: 1; transform: none; }
+.pocket-face { background: #2a2433; border-radius: calc(10 * var(--u)) calc(10 * var(--u)) calc(36 * var(--u)) calc(10 * var(--u)); padding: calc(20 * var(--u)) calc(30 * var(--u)) calc(12 * var(--u)); }
+.pocket-bezel { position: relative; }
+.pocket-led { position: absolute; left: calc(-20 * var(--u)); top: 40%; width: calc(7 * var(--u)); height: calc(7 * var(--u)); border-radius: 50%; background: #3a1010; }
+#pocket.on .pocket-led { background: var(--neon-rouge); box-shadow: 0 0 8px var(--neon-rouge); }
+#pocket-canvas { display: block; width: 100%; aspect-ratio: 160 / 144; image-rendering: pixelated; background: #e0f8d0; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .3); }
+.pocket-brand { margin: calc(10 * var(--u)) 0 0; font: 800 calc(12 * var(--u)) var(--titre); letter-spacing: .02em; color: #b9a8e6; text-transform: lowercase; }
+.pocket-brand em { font: 400 calc(13 * var(--u)) var(--neon); font-style: normal; color: #ffd2c4; text-shadow: 0 0 6px var(--neon-rouge); margin-left: 4px; }
+.pocket-controls { display: flex; justify-content: space-between; align-items: center; margin-top: calc(34 * var(--u)); padding: 0 calc(6 * var(--u)); }
+.pocket button { -webkit-tap-highlight-color: transparent; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; border: 0; }
+.dpad { position: relative; width: calc(100 * var(--u)); height: calc(100 * var(--u)); }
+.dpad-v, .dpad-l, .dpad-r { position: absolute; background: #221d2a; box-shadow: inset 0 calc(-3 * var(--u)) 0 rgba(0, 0, 0, .5); }
+.dpad-v { left: 34%; top: 0; width: 32%; height: 100%; border-radius: calc(5 * var(--u)); }
+.dpad-l, .dpad-r { top: 34%; width: 50%; height: 32%; }
+.dpad-l { left: 0; border-radius: calc(5 * var(--u)) 0 0 calc(5 * var(--u)); }
+.dpad-r { right: 0; border-radius: 0 calc(5 * var(--u)) calc(5 * var(--u)) 0; }
+.dpad-l::after, .dpad-r::after { content: ''; position: absolute; top: 50%; width: 0; height: 0; border: calc(6 * var(--u)) solid transparent; transform: translateY(-50%); }
+.dpad-l::after { left: 18%; border-right-color: #4a4256; }
+.dpad-r::after { right: 18%; border-left-color: #4a4256; }
+.dpad button.down { background: #15111b; box-shadow: none; }
+.ab { display: flex; gap: calc(16 * var(--u)); transform: rotate(-24deg); margin-top: calc(-10 * var(--u)); }
+.ab button { width: calc(52 * var(--u)); height: calc(52 * var(--u)); border-radius: 50%; background: #d93a26; color: rgba(255, 255, 255, .55); font: 400 calc(11 * var(--u)) var(--pixel); box-shadow: inset 0 calc(-4 * var(--u)) 0 rgba(0, 0, 0, .3), 0 calc(3 * var(--u)) 0 rgba(0, 0, 0, .25); }
+.ab .btn-a { margin-top: calc(-26 * var(--u)); }
+.ab button.down { transform: translateY(2px); box-shadow: inset 0 calc(2 * var(--u)) 0 rgba(0, 0, 0, .3); background: #ff4a2e; }
+.pocket-pills { display: flex; justify-content: center; margin-top: calc(34 * var(--u)); }
+.pocket-pills button { transform: rotate(-24deg); width: calc(56 * var(--u)); height: calc(14 * var(--u)); border-radius: 999px; background: #3d3150; color: transparent; font-size: 0; position: relative; box-shadow: inset 0 calc(-2 * var(--u)) 0 rgba(0, 0, 0, .4); }
+.pocket-pills button::after { content: 'START'; position: absolute; left: 50%; top: calc(100% + 6 * var(--u)); transform: translateX(-50%); font: 400 calc(7 * var(--u)) var(--pixel); color: #c9b8f0; }
+.pocket-pills button.down { background: #2a2138; }
+.pocket-speaker { position: absolute; right: calc(28 * var(--u)); bottom: calc(30 * var(--u)); display: flex; gap: calc(7 * var(--u)); transform: rotate(-24deg); }
+.pocket-speaker i { width: calc(5 * var(--u)); height: calc(42 * var(--u)); border-radius: 999px; background: rgba(30, 20, 50, .45); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .5); }
+.pocket-help, #pocket-close { position: relative; opacity: 0; transition: opacity .4s var(--ease) .25s; }
+#pocket.on .pocket-help, #pocket.on #pocket-close { opacity: 1; }
+.pocket-help { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; color: var(--lilas); text-align: center; }
+body.pocket-open #hint, body.pocket-open #tooltip { opacity: 0; }
+@media (pointer: coarse) { .pocket-help { display: none; } }
+@media (max-width: 640px) { body.pocket-open #hud { opacity: 0; pointer-events: none; } }
+
 /* ---------- Tracklist ---------- */
 #tracklist {
   position: fixed; inset: 0; z-index: 25; overflow-y: auto;
@@ -299,7 +353,7 @@ body.light-on .hud-btn { background: rgba(255, 255, 255, .6); border-color: rgba
 body.light-on .logo { color: #241a2e; text-shadow: none; }
 .tracklist-inner { max-width: 880px; margin: 0 auto; padding: 110px 20px 80px; }
 .tracklist-kicker { display: flex; justify-content: space-between; font-size: 12px; letter-spacing: .14em; border-bottom: 2px solid #241a2e; padding-bottom: 10px; margin: 0 0 40px; }
-#tracklist h1 { font-weight: 800; font-size: clamp(36px, 6.4vw, 68px); letter-spacing: -.045em; line-height: .98; margin: 0 0 24px; }
+#tracklist h1 { font-family: var(--titre); font-weight: 800; font-size: clamp(32px, 5.6vw, 60px); letter-spacing: -.03em; line-height: 1.02; margin: 0 0 24px; }
 #tracklist h1 em { color: var(--orange-brule); }
 .tracklist-intro { max-width: 620px; font-size: 14.5px; line-height: 1.7; margin: 0 0 48px; color: #4b3d58; }
 .tracks { list-style: none; padding: 0; margin: 0; }
@@ -308,7 +362,7 @@ body.light-on .logo { color: #241a2e; text-shadow: none; }
   padding: 18px 0; border-bottom: 1px dashed rgba(36, 26, 46, .3);
 }
 .track-side { font-weight: 600; color: var(--orange-brule); }
-.track-title { font-weight: 800; font-size: 24px; letter-spacing: -.03em; margin: 0; line-height: 1.1; }
+.track-title { font-family: var(--titre); font-weight: 700; font-size: 22px; letter-spacing: -.02em; margin: 0; line-height: 1.1; }
 .track-pitch { margin: 6px 0 4px; font-size: 13.5px; line-height: 1.55; color: #4b3d58; }
 .track-meta { margin: 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; color: #7a6a88; }
 .track-year { font-size: 13px; color: #7a6a88; }
@@ -322,7 +376,7 @@ body.light-on .logo { color: #241a2e; text-shadow: none; }
 
 @media (max-width: 640px) {
   body { font-size: 14px; }
-  .logo { font-size: 28px; }
+  .logo { font-size: 30px; }
   .hud-btn { padding: 8px 11px; font-size: 10.5px; }
   .hud-btn .label { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #hint { font-size: 10px; }
@@ -338,7 +392,7 @@ body.light-on .logo { color: #241a2e; text-shadow: none; }
   .liner { left: 0; top: 50%; width: 100%; height: 50%; padding: 16px 18px; }
   .record { left: 4%; top: calc(50% + 3%); width: 44%; }
   #sleeve.out .record { transform: translateX(40%); }
-  #sleeve-title { font-size: 26px; }
+  #sleeve-title { font-size: 22px; }
   #sleeve-highlights { display: none; }
   .liner-tabs { margin-bottom: 8px; }
   #sleeve-title { margin-bottom: 8px; }

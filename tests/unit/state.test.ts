@@ -140,3 +140,17 @@ describe('liens /piste', () => {
     ['/piste/daphne/extra', null],
   ])('%s → %s', (path, slug) => expect(slugFromPath(path)).toBe(slug))
 })
+
+describe('la Game Boy', () => {
+  it('s’ouvre seulement depuis la pièce, quand rien d’autre n’est ouvert', () => {
+    const store = createStudioStore()
+    expect(store.getState().openGame()).toBe(true)
+    expect(store.getState().panel).toBe('game')
+    expect(store.getState().openContact).toBeTypeOf('function')
+    store.getState().closeGame()
+    expect(store.getState().panel).toBe('none')
+    store.getState().beginPlay(0)
+    expect(store.getState().openGame()).toBe(false)
+    expect(createStudioStore({ light: true }).getState().openGame()).toBe(false)
+  })
+})

@@ -17,7 +17,7 @@ export const CAT_LINES = [
   'Moustache te tolère. C’est déjà beaucoup.',
 ] as const
 
-export type Panel = 'none' | 'project' | 'contact'
+export type Panel = 'none' | 'project' | 'contact' | 'game'
 
 export interface StudioData {
   /** Vinyle sur la platine (ou en route vers elle), par index sur le mur. */
@@ -44,6 +44,9 @@ export interface StudioActions {
   openContact(): void
   /** Ferme le contact ; si un disque tourne, on retrouve sa fiche. */
   closeContact(): void
+  /** La Game Boy : seulement depuis la pièce, quand rien d'autre n'est ouvert. Renvoie true si elle s'ouvre. */
+  openGame(): boolean
+  closeGame(): void
   setSound(on: boolean): void
   setLight(on: boolean): void
   nextAmbiance(): void
@@ -98,6 +101,15 @@ export function createStudioStore(init: Partial<StudioData> = {}) {
       const s = get()
       if (s.panel !== 'contact') return
       set({ panel: s.playing !== null && !s.busy ? 'project' : 'none' })
+    },
+    openGame() {
+      const s = get()
+      if (s.light || s.busy || s.panel !== 'none' || s.playing !== null) return false
+      set({ panel: 'game' })
+      return true
+    },
+    closeGame() {
+      if (get().panel === 'game') set({ panel: 'none' })
     },
     setSound(on) {
       set({ sound: on })

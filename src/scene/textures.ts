@@ -878,7 +878,7 @@ export function simulatorTexture() {
       g.fillStyle = '#17111f'
       g.fillRect(sx, sy, sw, sh)
       g.fillStyle = '#f1e8f7'
-      g.font = 'italic 800 19px Montserrat'
+      g.font = '800 16px Unbounded'
       g.fillText('Studio 126', sx + 12, sy + 52)
       const cols = ['#8a1c22', '#e07a35', '#e9b949', '#111770', '#c28de2']
       cols.forEach((c, i) => {
@@ -1343,7 +1343,7 @@ export function drawProjectScreen(s: Screen, p: Project, cover: THREE.Texture, t
   const img = cover.image as HTMLCanvasElement
   g.drawImage(img, 20, 20, h - 40, h - 40)
   g.fillStyle = p.colors.ink
-  g.font = 'italic 800 28px Montserrat'
+  g.font = '800 24px Unbounded'
   wrap(g, p.title, h, 70, w - h - 16, 32)
   g.font = '12px "IBM Plex Mono"'
   g.fillStyle = p.colors.accent

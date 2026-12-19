@@ -113,6 +113,49 @@ test('Moustache répond quand on le caresse, la caméra fait le focus, et sa tê
     .toBeLessThan(0.02)
 })
 
+test('la Game Boy : la console sort, on joue à Bug Hunt, puis on la repose', async ({ page, isMobile }) => {
+  const errors = await enter(page)
+  await press(page, 'gameboy')
+  await waitForPanel(page, 'game')
+  const pocket = page.locator('#pocket')
+  await expect(pocket).toHaveClass(/\bon\b/)
+  await expect(page.locator('#pocket-canvas')).toBeVisible()
+  await expect(page.locator('#pocket-canvas')).toBeInViewport({ ratio: 1 })
+  const game = () => page.evaluate(() => {
+    const g = window.__126.pocket.game
+    return { phase: g.phase, catX: g.catX, time: g.time }
+  })
+  expect((await game()).phase).toBe('title')
+  // A lance la partie (le bouton à l'écran, ou Entrée au clavier)
+  if (isMobile) await page.locator('.btn-a').tap()
+  else await page.keyboard.press('Enter')
+  await page.waitForFunction(() => window.__126.pocket.game.phase === 'play')
+  // Moustache bouge vers la gauche
+  const x0 = (await game()).catX
+  if (isMobile) {
+    const l = await page.locator('.dpad-l').boundingBox()
+    await page.mouse.move(l!.x + l!.width / 2, l!.y + l!.height / 2)
+    await page.locator('.dpad-l').dispatchEvent('pointerdown', { pointerId: 1 })
+    await page.waitForTimeout(400)
+    await page.locator('.dpad-l').dispatchEvent('pointerup', { pointerId: 1 })
+  } else {
+    await page.keyboard.down('ArrowLeft')
+    await page.waitForTimeout(400)
+    await page.keyboard.up('ArrowLeft')
+  }
+  expect((await game()).catX).toBeLessThan(x0)
+  // la batterie ne joue pas pendant la partie
+  expect(await page.evaluate(() => window.__126.store.getState().panel)).toBe('game')
+  // on repose la console : la partie se met en pause, la pièce reprend
+  if (isMobile) await page.locator('#pocket-close').tap()
+  else await page.keyboard.press('Escape')
+  await waitForPanel(page, 'none')
+  await expect(pocket).not.toHaveClass(/\bon\b/)
+  expect(await page.evaluate(() => window.__126.pocket.game.paused)).toBe(true)
+  expect(await page.evaluate(() => window.__126.stage.running)).not.toBe(false)
+  expect(realErrors(errors)).toEqual([])
+})
+
 test.describe('ordinateur uniquement', () => {
   test.skip(({ isMobile }) => isMobile, 'clavier et touches de batterie')
 
