@@ -28,6 +28,8 @@ export class Pocket {
   isOpen = false
   private g: CanvasRenderingContext2D
   private held: Held = { left: false, right: false }
+  /** Appuyé depuis la dernière image : un appui très bref compte quand même, même sur un appareil lent. */
+  private tapped: Held = { left: false, right: false }
   private pressA = false
   private pressB = false
   private raf = 0
@@ -48,7 +50,7 @@ export class Pocket {
           b.setPointerCapture(e.pointerId) // le doigt peut glisser, le bouton reste appuyé
         } catch {}
         b.classList.add('down')
-        if (k === 'left' || k === 'right') this.held[k] = true
+        if (k === 'left' || k === 'right') this.held[k] = this.tapped[k] = true
         else if (k === 'a' || k === 'start') this.pressA = true
         else this.pressB = true
         if ('vibrate' in navigator && matchMedia('(pointer: coarse)').matches) navigator.vibrate(8)
@@ -75,8 +77,10 @@ export class Pocket {
     e.preventDefault()
     e.stopPropagation()
     const down = e.type === 'keydown'
-    if (k === 'left' || k === 'right') this.held[k] = down
-    else if (down && !e.repeat) {
+    if (k === 'left' || k === 'right') {
+      this.held[k] = down
+      if (down) this.tapped[k] = true
+    } else if (down && !e.repeat) {
       if (k === 'a') this.pressA = true
       else this.pressB = true
     }
@@ -85,8 +89,14 @@ export class Pocket {
   private loop = (now: number) => {
     const dt = this.last ? (now - this.last) / 1000 : 0
     this.last = now
-    const input: Input = { ...this.held, start: this.pressA, pause: this.pressB }
+    const input: Input = {
+      left: this.held.left || this.tapped.left,
+      right: this.held.right || this.tapped.right,
+      start: this.pressA,
+      pause: this.pressB,
+    }
     this.pressA = this.pressB = false
+    this.tapped = { left: false, right: false }
     for (const e of this.game.update(dt, input)) {
       if (e === 'hi') {
         try {

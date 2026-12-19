@@ -136,13 +136,11 @@ test('la Game Boy : la console sort, on joue à Bug Hunt, puis on la repose', as
     const l = await page.locator('.dpad-l').boundingBox()
     await page.mouse.move(l!.x + l!.width / 2, l!.y + l!.height / 2)
     await page.locator('.dpad-l').dispatchEvent('pointerdown', { pointerId: 1 })
-    await page.waitForTimeout(400)
-    await page.locator('.dpad-l').dispatchEvent('pointerup', { pointerId: 1 })
-  } else {
-    await page.keyboard.down('ArrowLeft')
-    await page.waitForTimeout(400)
-    await page.keyboard.up('ArrowLeft')
-  }
+  } else await page.keyboard.down('ArrowLeft')
+  // on attend que Moustache ait bougé (sur une machine lente, les images sont rares)
+  await page.waitForFunction((x) => window.__126.pocket.game.catX < x, x0)
+  if (isMobile) await page.locator('.dpad-l').dispatchEvent('pointerup', { pointerId: 1 })
+  else await page.keyboard.up('ArrowLeft')
   expect((await game()).catX).toBeLessThan(x0)
   // la batterie ne joue pas pendant la partie
   expect(await page.evaluate(() => window.__126.store.getState().panel)).toBe('game')
