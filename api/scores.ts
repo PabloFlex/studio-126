@@ -1,5 +1,5 @@
 import { del, list, put } from '@vercel/blob'
-import { PREFIX, check, parsePath, pathFor, rank, type Entry } from '../src/game/scores'
+import { PREFIX, check, parsePath, pathFor, rank, type Entry } from '../src/game/scores.js' // l'extension est obligatoire pour Node (ESM)
 
 // Le tableau des scores de Route 126, partagé par tous les visiteurs.
 // GET  /api/scores → { scores: les 10 meilleures courses }
