@@ -65,16 +65,24 @@ Batterie : `Espace` grosse caisse · `F` caisse claire · `J` charleston · `D` 
 
 Vercel Web Analytics (onglet **Analytics** du projet sur vercel.com) : visiteurs, pages vues (chaque `/piste/<projet>` compte), pays, appareils, navigateurs et sites d'origine. Sans cookie ni donnée personnelle, donc pas de bandeau de consentement. Le script ne se charge que sur le site en ligne (`src/analytics.ts`).
 
-Événements suivis : `Pochette ouverte`, `Visite d’un site` (depuis le bouton, l'aperçu ou la tracklist), `Contact`, `Son`, `Lumière`, `Moustache caressé`. Les événements personnalisés ne s'affichent que sur un plan Vercel Pro.
+Événements suivis : `Pochette ouverte`, `Visite d’un site` (depuis le bouton, l'aperçu ou la tracklist), `Contact`, `Son`, `Lumière`, `Moustache caressé`, `Course Route 126`, `Top 10 Route 126`. Les événements personnalisés ne s'affichent que sur un plan Vercel Pro.
 
-## La Game Boy : Bug Hunt
+## La Game Boy : Route 126
 
-Un clic sur l'étagère aux Game Boy ouvre la console. Moustache attrape les bugs qui tombent du code : café = +5 s, ERR = un cœur en moins, 45 s par partie, record gardé dans le navigateur.
+Un clic sur l'étagère aux Game Boy ouvre la console. **Route 126** est une course de nuit en pseudo-3D (quatre verts, 160 × 144) : on roule le plus loin possible avant la fin du chrono, chaque damier (contrôle) redonne du temps, le trafic et le bas-côté font perdre de la vitesse. Score = distance.
+
+**Le top 10 est partagé** entre tous les visiteurs : à la fin d'une course qui y entre, on tape trois initiales.
 
 | Fichier | Rôle |
 | --- | --- |
-| `src/game/bughunt.ts` | La logique du jeu, sans DOM (testée dans `tests/unit/bughunt.test.ts`) |
-| `src/game/render.ts` | L'écran 160 × 144 en quatre verts, les sprites |
-| `src/game/pocket.ts` | La console : boucle, boutons (clavier et tactile), record |
+| `src/game/route.ts` | La logique du jeu, sans DOM (testée dans `tests/unit/route.test.ts`) |
+| `src/game/render.ts` | L'écran : route, décor, trafic, menus |
+| `src/game/pocket.ts` | La console : boucle, boutons (clavier et tactile), record, appels au tableau |
+| `src/game/scores.ts` | Les règles du tableau, communes au jeu et à l'API (testées dans `tests/unit/scores.test.ts`) |
+| `api/scores.ts` | Fonction Vercel : `GET` le top 10, `POST { name, score, duration }` |
 
-Clavier : ← → (ou Q/A et D) pour bouger, Espace ou Entrée pour A, Z pour B (pause), Échap pour reposer la console.
+**Stockage** : Vercel Blob, store `studio-126-scores` branché au projet (variable `BLOB_READ_WRITE_TOKEN`). Une course = un fichier vide dont le nom porte les initiales, le score et la date : la lecture se fait en listant les noms, deux courses simultanées ne s'écrasent pas, et au-delà de 300 courses seules les 100 meilleures sont gardées. Le serveur refuse les initiales hors A–Z, une petite liste de grossièretés, et les scores impossibles pour la durée annoncée.
+
+Sans API (en local avec `npm run dev`, ou hors ligne), le tableau reste dans le navigateur et l'écran affiche « HORS LIGNE ». Les tests e2e simulent l'API.
+
+Clavier : ← → (ou Q et D) pour tourner, A = ↑, Espace ou X (accélérer), B = ↓, Z ou S (freiner), Entrée ou P pour la pause, Échap pour reposer la console. Dans les initiales : ← → changent la lettre, A valide, B revient en arrière.

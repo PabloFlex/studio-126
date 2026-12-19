@@ -113,43 +113,71 @@ test('Moustache répond quand on le caresse, la caméra fait le focus, et sa tê
     .toBeLessThan(0.02)
 })
 
-test('la Game Boy : la console sort, on joue à Bug Hunt, puis on la repose', async ({ page, isMobile }) => {
+test('la Game Boy : Route 126, une course, les initiales au top 10, puis on repose la console', async ({ page, isMobile }) => {
+  // le tableau des scores partagé est simulé : on vérifie ce que le jeu lui envoie
+  const posted: unknown[] = []
+  const board = [{ name: 'ZZZ', score: 50, at: 1 }]
+  await page.route('**/api/scores', async (route) => {
+    if (route.request().method() === 'POST') {
+      const body = route.request().postDataJSON()
+      posted.push(body)
+      const scores = [{ name: body.name, score: body.score, at: 2 }, ...board]
+      return route.fulfill({ status: 201, json: { scores, rank: 0 } })
+    }
+    return route.fulfill({ json: { scores: board } })
+  })
   const errors = await enter(page)
   await press(page, 'gameboy')
   await waitForPanel(page, 'game')
   const pocket = page.locator('#pocket')
   await expect(pocket).toHaveClass(/\bon\b/)
-  await expect(page.locator('#pocket-canvas')).toBeVisible()
   await expect(page.locator('#pocket-canvas')).toBeInViewport({ ratio: 1 })
   const game = () => page.evaluate(() => {
     const g = window.__126.pocket.game
-    return { phase: g.phase, catX: g.catX, time: g.time }
+    return { phase: g.phase, position: g.position, x: g.playerX, online: g.online, board: g.board, myIndex: g.myIndex }
   })
   expect((await game()).phase).toBe('title')
-  // A lance la partie (le bouton à l'écran, ou Entrée au clavier)
+  await expect.poll(async () => (await game()).online).toBe(true)
+  // A lance la course
   if (isMobile) await page.locator('.btn-a').tap()
-  else await page.keyboard.press('Enter')
+  else await page.keyboard.press('Space')
   await page.waitForFunction(() => window.__126.pocket.game.phase === 'play')
-  // Moustache bouge vers la gauche
-  const x0 = (await game()).catX
-  if (isMobile) {
-    const l = await page.locator('.dpad-l').boundingBox()
-    await page.mouse.move(l!.x + l!.width / 2, l!.y + l!.height / 2)
-    await page.locator('.dpad-l').dispatchEvent('pointerdown', { pointerId: 1 })
-  } else await page.keyboard.down('ArrowLeft')
-  // on attend que Moustache ait bougé (sur une machine lente, les images sont rares)
-  await page.waitForFunction((x) => window.__126.pocket.game.catX < x, x0)
-  if (isMobile) await page.locator('.dpad-l').dispatchEvent('pointerup', { pointerId: 1 })
-  else await page.keyboard.up('ArrowLeft')
-  expect((await game()).catX).toBeLessThan(x0)
-  // la batterie ne joue pas pendant la partie
-  expect(await page.evaluate(() => window.__126.store.getState().panel)).toBe('game')
-  // on repose la console : la partie se met en pause, la pièce reprend
+  // A maintenu : la voiture avance ; gauche : elle se décale
+  const hold = async (sel: string, key: string, until: string) => {
+    if (isMobile) await page.locator(sel).dispatchEvent('pointerdown', { pointerId: 1 })
+    else await page.keyboard.down(key)
+    await page.waitForFunction(until)
+    if (isMobile) await page.locator(sel).dispatchEvent('pointerup', { pointerId: 1 })
+    else await page.keyboard.up(key)
+  }
+  await hold('.btn-a', 'ArrowUp', 'window.__126.pocket.game.position > 2000')
+  await hold('.dpad-l', 'ArrowLeft', 'window.__126.pocket.game.playerX < -0.05')
+  // fin du chrono (avancée à la main) : écran de fin, puis les initiales
+  await page.evaluate(() => {
+    window.__126.pocket.game.time = 0.001
+  })
+  await page.waitForFunction(() => window.__126.pocket.game.phase === 'over')
+  await page.waitForTimeout(1100)
+  const a = async () => (isMobile ? page.locator('.btn-a').tap() : page.keyboard.press('Space'))
+  await a()
+  await page.waitForFunction(() => window.__126.pocket.game.phase === 'name')
+  // B → première lettre : on recule d'un cran (A → Z), puis on valide trois fois
+  if (isMobile) await page.locator('.dpad-l').tap()
+  else await page.keyboard.press('ArrowLeft')
+  await page.waitForFunction(() => window.__126.pocket.game.letters[0] !== 0)
+  for (let i = 0; i < 3; i++) await a()
+  await page.waitForFunction(() => window.__126.pocket.game.phase === 'board')
+  await expect.poll(() => posted.length).toBe(1)
+  const sent = posted[0] as { name: string; score: number; duration: number }
+  expect(sent.name).toMatch(/^[A-Z]{3}$/)
+  expect(sent.score).toBeGreaterThan(0)
+  expect(sent.duration).toBeGreaterThan(0)
+  await expect.poll(async () => (await game()).board[0]?.name).toBe(sent.name)
+  // on repose la console : la pièce reprend
   if (isMobile) await page.locator('#pocket-close').tap()
   else await page.keyboard.press('Escape')
   await waitForPanel(page, 'none')
   await expect(pocket).not.toHaveClass(/\bon\b/)
-  expect(await page.evaluate(() => window.__126.pocket.game.paused)).toBe(true)
   expect(await page.evaluate(() => window.__126.stage.running)).not.toBe(false)
   expect(realErrors(errors)).toEqual([])
 })

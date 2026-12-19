@@ -380,6 +380,34 @@ export class Audio {
   }
 
   /** Les bruitages 8 bits de la Game Boy : des carrés courts, comme une vraie console. */
+  private motor: { o: OscillatorNode; g: GainNode } | null = null
+  /** Le moteur de Route 126 : un ronflement carré qui monte avec la vitesse (null = coupé). */
+  engine(speed: number | null) {
+    if (speed === null) {
+      if (this.motor) {
+        const { o, g } = this.motor
+        this.motor = null
+        g.gain.setTargetAtTime(0, o.context.currentTime, 0.04)
+        o.stop(o.context.currentTime + 0.3)
+        o.onended = () => g.disconnect()
+      }
+      return
+    }
+    const ctx = this.ensure()
+    if (!this.motor) {
+      const o = ctx.createOscillator()
+      o.type = 'square'
+      const g = ctx.createGain()
+      g.gain.value = 0
+      o.connect(g).connect(this.fx)
+      o.start()
+      this.motor = { o, g }
+    }
+    const t = ctx.currentTime
+    this.motor.o.frequency.setTargetAtTime(48 + speed * 150, t, 0.05)
+    this.motor.g.gain.setTargetAtTime(0.012 + speed * 0.014, t, 0.05)
+  }
+
   chip(kind: 'start' | 'catch' | 'combo' | 'coffee' | 'hurt' | 'miss' | 'over' | 'hi' | 'move') {
     const ctx = this.ensure()
     const t = ctx.currentTime + 0.01

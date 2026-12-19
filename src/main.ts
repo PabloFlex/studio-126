@@ -836,15 +836,19 @@ function unfocusCat(s: Stage) {
 }
 
 // ---------------------------------------------------------------------------
-// La Game Boy : la caméra s'approche de l'étagère, la console sort, on joue à Bug Hunt
+// La Game Boy : la caméra s'approche de l'étagère, la console sort, on joue à Route 126
 // ---------------------------------------------------------------------------
 const pocketEl = $('pocket')
+const CHIP = { start: 'start', crash: 'hurt', check: 'coffee', over: 'over', hi: 'hi', letter: 'move', submit: 'combo', pause: 'miss' } as const
 const pocket = new Pocket(pocketEl, {
   onEvent(e, game) {
-    audio.chip(e)
-    if (e === 'over') track('Partie de Bug Hunt', { score: game.score, record: game.newHi })
-    if ((e === 'hurt' || e === 'over') && 'vibrate' in navigator && touch) navigator.vibrate(e === 'hurt' ? 30 : [20, 40, 60])
+    audio.chip(CHIP[e])
+    if (e === 'over') track('Course Route 126', { score: game.score, record: game.newHi })
+    if (e === 'submit') track('Top 10 Route 126', { score: game.score })
+    if ((e === 'crash' || e === 'over') && 'vibrate' in navigator && touch) navigator.vibrate(e === 'crash' ? 40 : [20, 40, 60])
   },
+  // le moteur suit la vitesse, seulement pendant la course
+  onFrame: (game) => audio.engine(game.phase === 'play' && !game.paused ? game.speedRatio : null),
   onClose: () => closePocket(),
 })
 $('pocket-close').addEventListener('click', () => closePocket())
@@ -876,6 +880,7 @@ async function openPocket(s: Stage) {
 function closePocket() {
   if (st().panel !== 'game') return
   pocket.close()
+  audio.engine(null)
   pocketEl.classList.remove('on')
   pocketEl.setAttribute('aria-hidden', 'true')
   body.classList.remove('pocket-open')
