@@ -127,7 +127,12 @@ test('la Game Boy : Route 126, une course, les initiales au top 10, puis on repo
     return route.fulfill({ json: { scores: board } })
   })
   const errors = await enter(page)
-  await press(page, 'gameboy')
+  // la Game Boy est un petit objet : si un clic tombe à côté (caméra encore en mouvement), on recommence
+  await expect(async () => {
+    if ((await state(page)).panel !== 'game') await press(page, 'gameboy')
+    await page.waitForFunction(() => window.__126.store.getState().panel === 'game', null, { timeout: 8000 }).catch(() => {})
+    expect((await state(page)).panel).toBe('game')
+  }).toPass({ timeout: 60_000 })
   await waitForPanel(page, 'game')
   const pocket = page.locator('#pocket')
   await expect(pocket).toHaveClass(/\bon\b/)
@@ -156,8 +161,8 @@ test('la Game Boy : Route 126, une course, les initiales au top 10, puis on repo
   await page.evaluate(() => {
     window.__126.pocket.game.time = 0.001
   })
-  await page.waitForFunction(() => window.__126.pocket.game.phase === 'over')
-  await page.waitForTimeout(1100)
+  // l'écran de fin ignore A pendant 1 s de jeu (pas d'horloge murale : une machine lente a peu d'images)
+  await page.waitForFunction(() => window.__126.pocket.game.phase === 'over' && window.__126.pocket.game.clock > 1.05)
   const a = async () => (isMobile ? page.locator('.btn-a').tap() : page.keyboard.press('Space'))
   await a()
   await page.waitForFunction(() => window.__126.pocket.game.phase === 'name')
